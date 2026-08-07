@@ -1,0 +1,69 @@
+/* Mironga Neon — tokens de marca
+   Uso: <link rel="stylesheet" href="tokens.css"> ou copie o bloco :root
+   Fontes: Syne (logotipo) · Archivo wdth 125 (display extended) · Inter (corpo) */
+
+:root {
+  /* ── Base compartilhada (as três frentes) ── */
+  --mn-roxo-profundo: #2A0845;   /* fundo escuro padrão */
+  --mn-roxo-abismo:   #1B0530;   /* fundo mais fundo, rodapé/overlay */
+  --mn-laranja-queimado: #D54B1A;
+  --mn-laranja-vibrante: #FF8C38;
+  --mn-rosa-claro:    #F3B2C6;
+  --mn-tinta:         #FFF1E4;   /* texto sobre escuro */
+
+  /* ── Sotaques por frente ── */
+  --mn-ciano-agenda:   #00F0FF;  /* Agenda — Sapataria & Fervo, Vogue & Baile */
+  --mn-magenta-lente:  #E6007E;  /* Lente Les */
+  --mn-dourado-patua:  #E5A93C;  /* Patuá */
+
+  /* sotaque ativo: redefina em um wrapper por frente */
+  --mn-sotaque: var(--mn-ciano-agenda);
+
+  /* ── Superfícies e traços ── */
+  --mn-superficie:      rgba(255,255,255,.04);
+  --mn-superficie-alta: rgba(255,255,255,.07);
+  --mn-traco:           rgba(243,178,198,.16);
+  --mn-traco-forte:     rgba(243,178,198,.34);
+
+  /* ── Neon (halos) ── */
+  --mn-halo-base:    0 0 12px rgba(255,140,56,.50), 0 0 38px rgba(213,75,26,.25);
+  --mn-halo-agenda:  0 0 12px rgba(0,240,255,.55),  0 0 38px rgba(0,240,255,.22);
+  --mn-halo-lente:   0 0 12px rgba(230,0,126,.55),  0 0 38px rgba(230,0,126,.22);
+  --mn-halo-patua:   0 0 12px rgba(229,169,60,.55), 0 0 38px rgba(229,169,60,.22);
+  --mn-texto-neon:   0 0 10px rgba(0,240,255,.45);
+
+  /* ── Tipografia ── */
+  --mn-font-logo:    'Syne', sans-serif;
+  --mn-font-display: 'Archivo', 'Archivo Expanded', sans-serif;
+  --mn-font-corpo:   'Inter', system-ui, sans-serif;
+  --mn-display-wdth: 'wdth' 125;
+
+  --mn-display-xl: 700 clamp(48px, 8vw, 116px)/0.92 var(--mn-font-display);
+  --mn-display-md: 700 clamp(30px, 4vw, 52px)/0.98 var(--mn-font-display);
+  --mn-titulo:     800 26px/1.1 var(--mn-font-logo);
+  --mn-corpo:      400 16px/1.6 var(--mn-font-corpo);
+  --mn-etiqueta:   600 11px/1 var(--mn-font-corpo);
+  --mn-track-etiqueta: .22em;
+
+  /* ── Ritmo e forma ── */
+  --mn-raio: 4px;      /* cantos quase retos: pista, não app */
+  --mn-raio-pill: 999px;
+  --mn-esp-1: 8px;  --mn-esp-2: 16px; --mn-esp-3: 24px;
+  --mn-esp-4: 40px; --mn-esp-5: 64px; --mn-esp-6: 96px;
+}
+
+/* display extended — o "espírito Monument" com fonte aberta */
+.mn-display {
+  font-family: var(--mn-font-display);
+  font-variation-settings: var(--mn-display-wdth);
+  font-stretch: 125%;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -.01em;
+}
+
+.mn-etiqueta {
+  font: var(--mn-etiqueta);
+  letter-spacing: var(--mn-track-etiqueta);
+  text-transform: uppercase;
+}

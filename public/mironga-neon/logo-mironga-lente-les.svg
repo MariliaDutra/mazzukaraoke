@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="240" height="240" role="img" aria-label="Mironga Neon">
+  <defs>
+    <filter id="mnGlowLente" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="2" result="b1"></feGaussianBlur>
+      <feGaussianBlur stdDeviation="8" result="b2"></feGaussianBlur>
+      <feMerge><feMergeNode in="b2"></feMergeNode><feMergeNode in="b2"></feMergeNode><feMergeNode in="b1"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+    </filter>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g filter="url(#mnGlowLente)" stroke="#E6007E">
+      <path d="M100 16C142 16 184 56 184 100C184 146 144 186 100 184C56 186 16 144 16 100C16 54 58 16 100 16Z" stroke-width="5"></path><path d="M56 146V76L100 122L144 76V146" stroke-width="11"></path>
+      <path d="M100 44C118 67 118 91 100 114C82 91 82 67 100 44Z" stroke-width="11"></path><path d="M100 58V106" stroke-width="3" opacity="0.75"></path>
+    </g>
+    <g stroke="#FFF6EC" opacity="0.92">
+      <path d="M100 16C142 16 184 56 184 100C184 146 144 186 100 184C56 186 16 144 16 100C16 54 58 16 100 16Z" stroke-width="1.6"></path><path d="M56 146V76L100 122L144 76V146" stroke-width="3.6"></path><path d="M100 44C118 67 118 91 100 114C82 91 82 67 100 44Z" stroke-width="3.6"></path>
+    </g>
+  </g>
+</svg>

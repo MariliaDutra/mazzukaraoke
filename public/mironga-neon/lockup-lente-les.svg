@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" width="720" height="200" role="img" aria-label="Mironga Neon Lente Les">
+  
+  <defs>
+    <filter id="lkC" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2" result="b1"></feGaussianBlur>
+      <feGaussianBlur stdDeviation="7" result="b2"></feGaussianBlur>
+      <feMerge><feMergeNode in="b2"></feMergeNode><feMergeNode in="b1"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#lkC)">
+    <g transform="translate(10,20) scale(0.8)" fill="none" stroke="#E6007E" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M100 16C142 16 184 56 184 100C184 146 144 186 100 184C56 186 16 144 16 100C16 54 58 16 100 16Z" stroke-width="5"></path><path d="M56 146V76L100 122L144 76V146" stroke-width="11"></path><path d="M100 44C118 67 118 91 100 114C82 91 82 67 100 44Z" stroke-width="11"></path>
+    </g>
+    <g transform="translate(10,20) scale(0.8)" fill="none" stroke="#FFF6EC" opacity="0.92" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M56 146V76L100 122L144 76V146" stroke-width="3.6"></path><path d="M100 44C118 67 118 91 100 114C82 91 82 67 100 44Z" stroke-width="3.6"></path>
+    </g>
+    <text x="195" y="98" font-family="Syne, sans-serif" font-weight="800" font-size="54" letter-spacing="-1" fill="#FFF6EC">MIRONGA <tspan fill="#E6007E">NEON</tspan></text>
+    <text x="197" y="146" font-family="Archivo, sans-serif" font-weight="700" font-size="30" letter-spacing="2" fill="#E6007E">LENTE LES</text>
+  </g>
+</svg>

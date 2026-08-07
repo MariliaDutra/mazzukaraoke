@@ -1,0 +1,67 @@
+/* Mironga Neon — implementation styles (hover/focus states and keyframes
+   that inline styles can't express; static look-and-feel stays inline,
+   mirroring the tokens in tokens.css). */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--mn-roxo-abismo);
+  color: var(--mn-tinta);
+  font-family: var(--mn-font-corpo);
+  -webkit-font-smoothing: antialiased;
+  text-wrap: pretty;
+}
+
+.mn-page a { color: var(--mn-ciano-agenda); text-decoration: none; }
+.mn-page a:hover { color: var(--mn-laranja-vibrante); }
+.mn-page ::selection { background: var(--mn-magenta-lente); color: var(--mn-tinta); }
+
+@keyframes mnFlicker {
+  0%, 100% { opacity: 1; }
+  47% { opacity: .86; }
+  49% { opacity: 1; }
+  72% { opacity: .92; }
+}
+
+@keyframes mnDrift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(18px, -22px, 0); }
+}
+
+.mn-logo-flicker { animation: mnFlicker 7s ease-in-out infinite; }
+.mn-drift { animation: mnDrift 22s ease-in-out infinite alternate; }
+.mn-drift-rev { animation: mnDrift 30s ease-in-out infinite alternate-reverse; }
+.mn-drift-slow { animation: mnDrift 34s ease-in-out infinite alternate; }
+
+.mn-cta-primary:hover {
+  background: var(--mn-tinta) !important;
+  box-shadow: 0 0 34px rgba(255, 241, 228, .4) !important;
+}
+
+.mn-cta-secondary:hover {
+  border-color: var(--mn-laranja-vibrante) !important;
+  color: var(--mn-laranja-vibrante) !important;
+}
+
+.mn-pill {
+  border: none;
+  cursor: pointer;
+  font-family: var(--mn-font-corpo);
+  transition: all .18s ease;
+}
+.mn-pill:hover {
+  border-color: var(--mn-sotaque) !important;
+  color: var(--mn-sotaque) !important;
+}
+
+.mn-card-hover {
+  transition: all .2s ease;
+}
+.mn-card-hover:hover {
+  border-color: var(--mn-sotaque) !important;
+  background: rgba(255, 255, 255, .06) !important;
+  transform: translateY(-3px);
+}
+
+.mn-download { border-bottom: 1px solid rgba(0, 240, 255, .4); padding-bottom: 2px; }
