@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
       const found = [];
       if (m) {
         const walk = o => {
-          if (!o || typeof o !== 'object' || found.length >= 8) return;
+          if (!o || typeof o !== 'object' || found.length >= 15) return;
           if (o.videoRenderer && o.videoRenderer.videoId) {
             const v = o.videoRenderer;
             found.push({

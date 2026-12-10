@@ -82,7 +82,8 @@
   .yt img{width:96px;height:54px;object-fit:cover;border-radius:8px;flex:none;background:#000}
   .yt .meta b{font-size:14px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .yt.sel{border-color:var(--green);background:rgba(62,224,143,.1)}
-  .yt.off{opacity:.45;cursor:not-allowed}
+  .yt.off{opacity:.4;cursor:not-allowed}
+  .yt.sel-ok{border-color:rgba(62,224,143,.45)}
   .picked{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;border:1px solid var(--green);background:rgba(62,224,143,.08)}
   .picked img{width:80px;height:45px;object-fit:cover;border-radius:6px}
   .ytbtn{display:inline-flex;align-items:center;gap:8px}
@@ -159,8 +160,9 @@ async function doSearch(q){
   search.q = q; search.busy = true; search.results = null; search.err = ""; render();
   try {
     const r = await fetch("/api/yt?q=" + encodeURIComponent(/karaok/i.test(q) ? q : q + " karaoke"));
-    search.results = r.ok ? await r.json() : [];
+    search.results = (r.ok ? await r.json() : []).map(v=>({ ...v, st: v.embed===false ? "bad" : (tested[v.id] || "testing") }));
     if (!search.results.length) search.err = "Nada encontrado. Tente outro nome ou cole o link.";
+    else testAll(search.results);
   } catch { search.results = []; search.err = "Não deu pra buscar agora. Cole o link do YouTube."; }
   search.busy = false; render();
 }
@@ -172,9 +174,11 @@ function searchBlock(prefix){
     <div class="row"><input type="search" id="${prefix}-q" value="${esc(search.q)}" placeholder="Música e artista (ex.: Evidências)" enterkeyhint="search">
     <button type="button" class="btn small" style="flex:none" data-search="${prefix}">Buscar</button></div>`;
   if (search.busy) html += `<div class="empty">Buscando…</div>`;
-  if (search.results && search.results.length) html += `<div style="color:var(--mute);font-size:13px;margin-top:10px">${search.results.length} vídeos · toque para escolher, ▶ para testar no YouTube</div>`;
-  if (search.results) html += search.results.map(v=>`<div class="row" style="gap:6px;align-items:stretch"><button type="button" class="yt ${v.embed===false?"off":""}" data-pick="${esc(v.id)}" data-title="${esc(v.t)}" ${v.embed===false?"disabled":""}>
-      <img loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt=""><div class="meta"><b>${esc(v.t)}</b><span>${esc(v.c)}${v.len?` · ${esc(v.len)}`:""}${v.embed===false?" · não toca na TV":""}</span></div></button>
+  if (search.results && search.results.length){ const ok = search.results.filter(v=>v.st==="ok").length, t = search.results.filter(v=>v.st==="testing").length;
+    html += `<div style="color:var(--mute);font-size:13px;margin-top:10px">${ok} de ${search.results.length} tocam na TV${t?` · testando ${t}…`:""} · ▶ abre no YouTube</div>`; }
+  if (search.results) html += search.results.map(v=>`<div class="row" style="gap:6px;align-items:stretch"><button type="button" class="yt ${v.st==="bad"?"off":v.st==="testing"?"":"sel-ok"}" data-pick="${esc(v.id)}" data-title="${esc(v.t)}" ${v.st!=="ok"?"disabled":""} ${v.st==="testing"?'style="opacity:.7"':""}>
+      <img loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt=""><div class="meta"><b>${esc(v.t)}</b><span>${esc(v.c)}${v.len?` · ${esc(v.len)}`:""}</span>
+      <span style="font-size:12px;${v.st==="ok"?"color:var(--green)":v.st==="bad"?"color:#ffb0b0":""}">${v.st==="ok"?"✓ toca na TV":v.st==="bad"?"✕ não toca fora do YouTube":"testando…"}</span></div></button>
       <a class="iconbtn" style="flex:none;width:44px;height:auto;margin-top:8px;text-decoration:none" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener" title="Testar no YouTube">▶</a></div>`).join("");
   if (search.err) html += `<div class="err">${esc(search.err)}</div>`;
   html += `<details style="margin-top:10px"><summary>Já tenho o link</summary><div class="row" style="margin-top:8px"><input type="text" id="${prefix}-link" placeholder="Cole o link do YouTube"><button type="button" class="btn ghost small" data-link="${prefix}">Usar</button></div></details>`;
@@ -206,6 +210,15 @@ async function testVideo(id){
                onError:e=>{ end([2,5].includes(e.data) ? "ok" : "bad"); } } });
   });
 }
+// testa os resultados da busca em segundo plano (3 de cada vez) e põe os que tocam primeiro
+async function testAll(list){
+  const todo = list.filter(v=>v.st==="testing"); let i = 0;
+  const worker = async ()=>{ while (i < todo.length){ const v = todo[i++]; const r = await testVideo(v.id);
+    if (search.results !== list) return; v.st = r; reorder(); } };
+  await Promise.all([worker(), worker(), worker()]);
+  if (search.results === list && !list.some(v=>v.st==="ok")) { search.err = "Nenhum desses vídeos toca fora do YouTube. Tente com outras palavras (ex.: nome do artista, \"playback\", \"instrumental\")."; render(); }
+}
+function reorder(){ const rank = { ok:0, testing:1, bad:2 }; search.results.sort((a,b)=>rank[a.st]-rank[b.st]); render(); }
 async function pickVideo(id, title){
   search.pick = { id, t:title, testing:true }; render();
   const r = await testVideo(id);
