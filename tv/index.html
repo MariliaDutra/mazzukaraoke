@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mazzukokê · Karaokê na TV</title>
+<link rel="icon" href="/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+/* Karaokê da Mazzuka TV: feito pra ver do sofá (tudo em vh) e usar com controle remoto */
+:root{--ink:#FFF6FB;--mute:#B9A6C4;--line:#3A2244;--pink:#FF2E93;--gold:#FFC94A;--green:#3ee08f;
+  --fill:linear-gradient(90deg,#FF2E93,#FFC94A)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Inter,system-ui,sans-serif;overflow:hidden;cursor:none}
+body.mouse{cursor:default}
+.disp{font-family:'Archivo Black',Inter,sans-serif;font-weight:400}
+.fill{background:var(--fill);-webkit-background-clip:text;background-clip:text;color:transparent}
+#ytwrap{position:fixed;inset:0;background:#000}
+#shield{position:fixed;inset:0;outline:none;z-index:4}
+#ytwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.scr{position:fixed;inset:0;display:none;background:radial-gradient(90vh 70vh at 85% 0%,rgba(255,46,147,.28),transparent 60%),radial-gradient(90vh 70vh at 0% 100%,rgba(140,60,255,.25),transparent 60%),#120914}
+.scr.on{display:flex}
+/* tela parada (fila vazia) */
+#idle{align-items:center;justify-content:space-between;padding:8vh 7vw;gap:6vw}
+#idle h1{font-size:13vh;line-height:1.15;padding-bottom:.08em;margin:0}
+#idle .sub{font-size:3.6vh;color:var(--mute);margin-top:3vh;max-width:50vw}
+.qr{background:#fff;padding:2.4vh;border-radius:3vh;flex:none}
+.qr svg{display:block;width:100%;height:100%}
+#idle .qr{width:52vh;height:52vh}
+.url{font-size:2.6vh;color:var(--mute);margin-top:2vh;text-align:center}
+/* chamando */
+#call{flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vh 24vh 16vh}
+#call .lbl{font-size:3.4vh;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);font-weight:800}
+#call .who{font-size:14vh;line-height:1.2;padding:0 .1em .08em;margin:1vh 0 1vh;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#call .song{font-size:4.4vh;color:var(--ink);opacity:.9}
+.ring{position:relative;width:20vh;height:20vh;margin-top:4vh;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .bg{stroke:rgba(255,255,255,.12)} .ring .fg{stroke:var(--pink);stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+.ring .n{position:absolute;inset:0;display:grid;place-items:center;font-size:9vh}
+.wait{margin-top:5vh;font-size:5vh;color:var(--gold);animation:blink 1.2s infinite alternate}
+@keyframes blink{to{opacity:.45}}
+.keys{position:fixed;bottom:5vh;left:0;right:0;display:flex;justify-content:center;gap:4vw;font-size:2.6vh;color:var(--mute)}
+.keys b{display:inline-block;min-width:5vh;padding:.6vh 1.2vh;margin-right:1vh;border-radius:1vh;background:rgba(255,255,255,.12);color:var(--ink);text-align:center}
+.corner{position:fixed;right:4vh;top:4vh;display:flex;align-items:center;gap:2vh;text-align:right;font-size:2.2vh;color:var(--mute)}
+.corner .qr{width:16vh;height:16vh;padding:1.2vh;border-radius:1.6vh}
+.nextup{position:fixed;left:4vh;top:4vh;font-size:2.6vh;color:var(--mute)} .nextup b{color:var(--ink)}
+/* sem vídeo / erro */
+#novid{flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6vh}
+#novid .who{font-size:12vh;line-height:1.2;padding:0 .1em .08em;margin:1vh 0} #novid p{font-size:3.6vh;color:var(--mute);margin:1vh 0}
+/* faixa do nome no começo da música */
+#chip{position:fixed;left:4vh;bottom:5vh;padding:2vh 3vh;border-radius:2vh;background:rgba(18,9,20,.88);border:.3vh solid var(--pink);display:none;max-width:70vw}
+#chip.on{display:block}
+#chip .n{font-size:5vh;line-height:1.2;padding-bottom:.06em} #chip .s{font-size:2.6vh;color:var(--mute);margin-top:.6vh}
+/* ligar */
+#arm{flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;cursor:pointer}
+#arm h1{font-size:12vh;line-height:1.2;padding-bottom:.08em;margin:0} #arm p{font-size:3.4vh;color:var(--mute);margin:0}
+.ok{display:inline-block;padding:1vh 2.4vh;border-radius:99px;background:var(--pink);color:#fff;font-weight:800;margin-right:1vh}
+#msg{position:fixed;top:4vh;left:50%;transform:translateX(-50%);padding:1.4vh 3vh;border-radius:99px;background:rgba(255,201,74,.95);color:#1b1300;font-weight:800;font-size:2.8vh;display:none;z-index:5;max-width:80vw;text-align:center}
+#msg.on{display:block}
+#back{position:fixed;top:3vh;right:3vh;z-index:6;display:none;background:rgba(255,255,255,.12);border:0;color:var(--ink);font:inherit;font-size:2.2vh;padding:1vh 2vh;border-radius:99px;cursor:pointer}
+body.mouse #back{display:block}
+</style>
+</head>
+<body>
+<div id="ytwrap"><div id="yt"></div></div>
+<div id="shield" tabindex="0"></div>
+
+<div class="scr" id="idle">
+  <div><h1 class="disp fill" id="iTitle">Mazzukokê</h1>
+    <div class="sub" id="iSub">Quer cantar? Aponte a câmera do celular pro código e entre na fila.</div></div>
+  <div><div class="qr" id="qrBig"></div><div class="url" id="urlTxt"></div></div>
+</div>
+
+<div class="scr" id="call">
+  <div class="nextup" id="cNext"></div>
+  <div class="lbl" id="cLbl">Chamando</div>
+  <div class="who disp fill" id="cWho"></div>
+  <div class="song" id="cSong"></div>
+  <div class="ring" id="cRing"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="cArc" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><div class="n disp" id="cNum">15</div></div>
+  <div class="wait" id="cWait" style="display:none"></div>
+  <div class="keys"><span><b>OK</b>Começar agora</span><span id="kHold"><b>←</b>Esperar</span><span><b>→</b>Pular</span></div>
+  <div class="corner"><div>Entre na fila<br>pelo celular</div><div class="qr" id="qrSmall"></div></div>
+</div>
+
+<div class="scr" id="novid">
+  <p id="nLbl">Cantando agora</p>
+  <div class="who disp fill" id="nWho"></div>
+  <p id="nSong"></p>
+  <p id="nWhy" style="color:var(--gold)"></p>
+  <div class="keys"><span><b>OK</b>Terminou · próximo</span></div>
+</div>
+
+<div class="scr" id="arm">
+  <h1 class="disp fill">Mazzukokê</h1>
+  <p><span class="ok">OK</span>Aperte OK para ligar o karaokê</p>
+</div>
+
+<div id="chip"><div class="n disp fill" id="chipN"></div><div class="s" id="chipS"></div></div>
+<div id="msg"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+{
+const SB_URL = 'https://xuohnhiztrhxvpgiouvi.supabase.co';
+const SB_KEY = 'sb_publishable_Z6ppaISehrCvgStaQfO1UA_5Oq3gNlU';
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+const FILA_URL = location.origin + '/';
+const COUNT = 30;
+const $ = id => document.getElementById(id);
+const isApp = /MazzukokeApp|MazzukaTVApp/.test(navigator.userAgent);
+
+let flAt = 0;
+let queue = [], room = { event_name: 'Mazzukokê', message: '', is_open: true }, skew = 0;
+let armed = isApp, yt = null, ytReady = false, loadedId = null, playingFor = null, ytErr = null;
+const sent = {};   // evita mandar a mesma ação várias vezes
+const once = (k, ms) => { const n = Date.now(); if (sent[k] && n - sent[k] < ms) return false; sent[k] = n; return true; };
+const now = () => Date.now() + skew;
+const byPos = (a, b) => a.position - b.position;
+const songLine = x => x.song + (x.artist ? ' · ' + x.artist : '');
+
+function qr(el, text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { el.textContent = text; } }
+qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
+
+/* ---------- dados ---------- */
+async function load() {
+  const [q, r] = await Promise.all([
+    sb.from('karaoke_queue').select('*').in('status', ['waiting', 'called', 'singing']).order('position'),
+    sb.from('karaoke_room').select('*').eq('id', 1).maybeSingle()
+  ]);
+  if (!q.error) queue = q.data || [];
+  if (!r.error && r.data) room = r.data;
+  tick();
+}
+async function syncClock() { const { data } = await sb.rpc('karaoke_now'); if (data) skew = new Date(data).getTime() - Date.now(); }
+let lt = 0; const soon = () => { clearTimeout(lt); lt = setTimeout(load, 120); };
+sb.channel('karaoke-tv')
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'karaoke_queue' }, soon)
+  .on('postgres_changes', { event: '*', schema: 'public', table: 'karaoke_room' }, soon)
+  .subscribe();
+setInterval(load, 15000);
+const player = (action, id) => sb.rpc('karaoke_player', { p_action: action, p_id: id || null }).then(soon, soon);
+
+/* ---------- YouTube ---------- */
+window.onYouTubeIframeAPIReady = () => {
+  yt = new YT.Player('yt', {
+    width: '100%', height: '100%',
+    playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3, fs: 0, modestbranding: 1 },
+    events: {
+      onReady: () => { ytReady = true; tick(); },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.ENDED && playingFor) { const id = playingFor; playingFor = null; player('finish', id); }
+      },
+      onError: e => { ytErr = { id: loadedId, code: e.data }; tick(); }
+    }
+  });
+};
+function cue(v) { if (!ytReady || !v || loadedId === v) return; loadedId = v; ytErr = null; try { yt.cueVideoById({ videoId: v, suggestedQuality: 'hd720' }); } catch (e) {} }
+function play(v) {
+  if (!ytReady) return;
+  if (loadedId !== v) { loadedId = v; ytErr = null; yt.loadVideoById({ videoId: v, suggestedQuality: 'hd720' }); }
+  else { const st = yt.getPlayerState();
+    if (st === YT.PlayerState.ENDED) { if (playingFor && once('fin' + playingFor, 5000)) player('finish', playingFor); return; }
+    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING && st !== YT.PlayerState.ENDED) yt.playVideo(); }
+  try { yt.unMute(); yt.setVolume(100); } catch (e) {}
+}
+function stopVideo() { if (ytReady && playingFor === null && loadedId) { try { const st = yt.getPlayerState(); if (st === YT.PlayerState.PLAYING) yt.pauseVideo(); } catch (e) {} } }
+
+/* ---------- telas ---------- */
+let screenNow = '';
+function show(id) { if (screenNow === id) return; screenNow = id; ['idle', 'call', 'novid', 'arm'].forEach(s => $(s).classList.toggle('on', s === id)); }
+let chipFor = null, chipT = 0;
+function chip(e) {
+  if (chipFor === e.id) return; chipFor = e.id;
+  $('chipN').textContent = e.name; $('chipS').textContent = songLine(e);
+  $('chip').classList.add('on'); clearTimeout(chipT); chipT = setTimeout(() => $('chip').classList.remove('on'), 9000);
+}
+
+function tick() {
+  if (Date.now() - flAt > 3000) { $('msg').textContent = room.message ? '📣 ' + room.message : ''; $('msg').classList.toggle('on', !!room.message && screenNow !== ''); }
+  $('iTitle').textContent = room.event_name || 'Mazzukokê';
+  if (!armed) { show('arm'); return; }
+  const s = queue.find(x => x.status === 'singing');
+  const c = queue.find(x => x.status === 'called');
+  const w = queue.filter(x => x.status === 'waiting').sort(byPos);
+
+  if (s) {
+    if (s.video_id && !(ytErr && ytErr.id === s.video_id)) {
+      show(''); ['idle', 'call', 'novid', 'arm'].forEach(x => $(x).classList.remove('on'));
+      playingFor = s.id; play(s.video_id); chip(s);
+    } else {
+      playingFor = null; stopVideo(); show('novid');
+      $('nWho').textContent = s.name; $('nSong').textContent = songLine(s);
+      $('nWhy').textContent = !s.video_id ? 'Sem vídeo escolhido — cantando no gogó!' : 'O dono desse vídeo não deixa tocar fora do YouTube. Aperte → para pular.';
+    }
+    return;
+  }
+  playingFor = null; chipFor = null; $('chip').classList.remove('on');
+
+  if (c) {
+    stopVideo(); if (c.video_id) cue(c.video_id);
+    show('call');
+    $('cWho').textContent = c.name; $('cSong').textContent = songLine(c);
+    const nx = w[0]; $('cNext').innerHTML = nx ? 'Depois: <b></b>' : ''; if (nx) $('cNext').querySelector('b').textContent = nx.name;
+    const left = Math.max(0, Math.ceil(COUNT - (now() - new Date(c.called_at).getTime()) / 1000));
+    if (c.hold) {
+      $('cRing').style.display = 'none'; $('cWait').style.display = 'block'; $('kHold').style.display = 'none';
+      $('cWait').textContent = 'Esperando ' + c.name + ' chegar…'; $('cLbl').textContent = 'Segura aí';
+    } else {
+      $('cRing').style.display = ''; $('cWait').style.display = 'none'; $('kHold').style.display = '';
+      $('cLbl').textContent = 'Chamando'; $('cNum').textContent = left;
+      $('cArc').style.strokeDashoffset = (276.46 * (1 - left / COUNT)).toFixed(1);
+      if (left <= 0 && once('start' + c.id, 4000)) player('start', c.id);
+    }
+    return;
+  }
+
+  stopVideo();
+  if (w.length && room.is_open !== null) { if (once('call_next', 3000)) player('call_next'); }
+  show('idle');
+  $('iSub').textContent = room.is_open ? 'Quer cantar? Aponte a câmera do celular pro código e entre na fila.' : 'A fila está fechada agora.';
+}
+setInterval(tick, 500);
+
+/* ---------- controle remoto ---------- */
+function act(k) {
+  if (!armed) { if (k === 'ok') { armed = true; tick(); } return; }
+  const s = queue.find(x => x.status === 'singing'), c = queue.find(x => x.status === 'called');
+  if (k === 'ok') {
+    if (c) player('start_now', c.id);
+    else if (s && screenNow === 'novid') player('skip', s.id);
+    else if (s && ytReady) { const st = yt.getPlayerState(); if (st === YT.PlayerState.PAUSED) yt.playVideo(); else if (st === YT.PlayerState.PLAYING) yt.pauseVideo(); }
+  } else if (k === 'hold') { if (c && !c.hold) player('hold', c.id); }
+  else if (k === 'skip') { const e = c || s; if (e && confirmSkip(e)) { playingFor = null; player('skip', e.id); } }
+}
+// pular sem querer custa caro: no meio da música, → precisa ser apertado 2 vezes
+let skipArm = 0;
+function confirmSkip(e) {
+  if (e.status !== 'singing') return true;
+  if (Date.now() - skipArm < 3000) { skipArm = 0; return true; }
+  skipArm = Date.now(); flash('Aperte → de novo para pular a música'); return false;
+}
+function flash(t) { flAt = Date.now(); $('msg').textContent = t; $('msg').classList.add('on'); }
+
+// no app, Voltar sai do app (o próprio app pede para apertar de novo); no navegador não faz nada
+function goBack() { return false; }
+window.mzBack = goBack;
+window.mzKey = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+window.addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'Enter' || k === ' ' || k === 'MediaPlayPause') act('ok');
+  else if (k === 'ArrowLeft' || k === 'h' || k === 'H') act('hold');
+  else if (k === 'ArrowRight' || k === 'ChannelUp' || k === 'n' || k === 'N') act('skip');
+  else if (k === 'Escape' || k === 'Backspace' || k === 'GoBack' || k === 'BrowserBack') goBack();
+  else return;
+  e.preventDefault();
+}, true);
+$('shield').onclick = () => { if (!armed) act('ok'); };
+// o player do YouTube rouba o foco: devolve para a página, senão o controle para de funcionar
+const grab = () => { const sh = $('shield'); if (document.activeElement !== sh) { try { sh.focus({ preventScroll: true }); } catch (e) { sh.focus(); } } };
+window.addEventListener('blur', () => setTimeout(grab, 150)); grab();
+let mt = 0;
+document.addEventListener('mousemove', () => { document.body.classList.add('mouse'); clearTimeout(mt); mt = setTimeout(() => document.body.classList.remove('mouse'), 3000); });
+
+syncClock(); setInterval(syncClock, 5 * 60e3);
+load();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "Mazzukokê",
+  "short_name": "Mazzukokê",
+  "description": "Fila do karaokê da Mazzuka",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#120914",
+  "theme_color": "#120914",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

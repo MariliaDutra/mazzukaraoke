@@ -1,17 +1,360 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mural · Débora &amp; Marília</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Parisienne&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
-</html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120914">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mazzukokê">
+<title>Mazzukokê · Fila do Karaokê</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root{--bg:#120914;--panel:#1d1022;--panel2:#28172f;--line:#3A2244;--ink:#FFF6FB;--mute:#B9A6C4;
+    --pink:#FF2E93;--pink2:#ff79b8;--gold:#FFC94A;--green:#3ee08f;--red:#ff5a5a;--r:18px}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{min-height:100dvh;background:radial-gradient(800px 480px at 90% -10%,rgba(255,46,147,.2),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(140,60,255,.16),transparent 60%),var(--bg)}
+  .disp{font-family:'Archivo Black',Inter,sans-serif;font-weight:400;letter-spacing:-.01em}
+  button,input{font:inherit}
+  .wrap{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 60px}
+  .brand{display:flex;align-items:center;gap:12px;margin:8px 0 18px}
+  .brand img{width:44px;height:44px;border-radius:12px}
+  .brand h1{margin:0;font-size:24px;background:linear-gradient(90deg,#FF2E93,#FFC94A);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand small{display:block;color:var(--mute);font-size:13px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px}
+  .label{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--mute);font-weight:600;margin-bottom:10px}
+  .now{background:linear-gradient(135deg,rgba(255,46,147,.22),rgba(140,60,255,.16));border-color:rgba(255,46,147,.45)}
+  .now .who{font-size:26px;line-height:1.1}
+  .now .song{color:var(--pink2);font-weight:600;margin-top:4px}
+  .live{display:inline-flex;align-items:center;gap:6px;color:var(--pink2)}
+  .live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pink);animation:pulse 1.4s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .field{margin-bottom:12px}
+  .field>label{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+  input[type=text],input[type=password],input[type=search]{width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:16px;outline:none}
+  input:focus{border-color:var(--pink)}
+  .btn{appearance:none;border:0;border-radius:12px;padding:14px 18px;font-weight:600;cursor:pointer;color:#fff;background:var(--pink);width:100%;font-size:16px;text-decoration:none;display:inline-block;text-align:center}
+  .btn:active{transform:scale(.98)} .btn:disabled{opacity:.5}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+  .btn.small{width:auto;padding:9px 12px;font-size:14px;border-radius:10px}
+  .btn.gold{background:var(--gold);color:#1b1300}
+  .btn.green{background:var(--green);color:#03210f}
+  .btn.danger{background:transparent;border:1px solid rgba(255,90,90,.5);color:var(--red)}
+  .row{display:flex;gap:8px;align-items:center} .row>*{flex:1}
+  .list{list-style:none;margin:0;padding:0}
+  .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+  .item:first-child{border-top:0}
+  .num{min-width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--panel2);font-weight:800;color:var(--mute);font-size:14px}
+  .item.me{background:rgba(255,201,74,.08);border-radius:12px;padding-left:8px;padding-right:8px;border-top-color:transparent}
+  .item.me .num{background:var(--gold);color:#1b1300}
+  .meta{flex:1;min-width:0}
+  .meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .meta span{display:block;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .empty{color:var(--mute);text-align:center;padding:16px 0}
+  .mypos{text-align:center}
+  .mypos .big{font-size:64px;line-height:1;color:var(--gold)}
+  .called{text-align:center;background:linear-gradient(135deg,rgba(255,201,74,.25),rgba(255,46,147,.2));border-color:var(--gold);animation:glow 1.2s infinite alternate}
+  @keyframes glow{to{box-shadow:0 0 30px rgba(255,201,74,.35)}}
+  .called .big{font-size:40px;line-height:1.05;margin:6px 0}
+  .notice{padding:12px 14px;border-radius:12px;background:rgba(255,201,74,.12);border:1px solid rgba(255,201,74,.35);color:#ffe3a1;font-size:14px;margin-bottom:14px}
+  .err{color:var(--red);font-size:14px;margin-top:8px;min-height:1em}
+  .foot{color:var(--mute);font-size:12px;text-align:center;margin-top:24px} .foot a{color:var(--mute)}
+  .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .iconbtn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:10px;width:36px;height:36px;display:grid;place-items:center;cursor:pointer;font-size:15px}
+  .iconbtn:disabled{opacity:.35} .iconbtn.del{color:var(--red)}
+  .tag{font-size:11px;padding:3px 8px;border-radius:99px;background:var(--panel2);color:var(--mute);white-space:nowrap}
+  .tag.warn{background:rgba(255,90,90,.15);color:#ffb0b0}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .toggle{width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;border:0;flex:none}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+  .toggle.on{background:var(--green)} .toggle.on::after{left:25px}
+  details summary{cursor:pointer;color:var(--mute);font-size:14px}
+  hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:90vw}
+  /* busca de vídeo */
+  .yt{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;margin-top:8px;text-align:left;width:100%;color:var(--ink)}
+  .yt img{width:96px;height:54px;object-fit:cover;border-radius:8px;flex:none;background:#000}
+  .yt .meta b{font-size:14px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .yt.sel{border-color:var(--green);background:rgba(62,224,143,.1)}
+  .yt.off{opacity:.45;cursor:not-allowed}
+  .picked{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px;border:1px solid var(--green);background:rgba(62,224,143,.08)}
+  .picked img{width:80px;height:45px;object-fit:cover;border-radius:6px}
+  .ytbtn{display:inline-flex;align-items:center;gap:8px}
+  .ytbtn svg{width:20px;height:20px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SB_URL = "https://xuohnhiztrhxvpgiouvi.supabase.co";
+const SB_KEY = "sb_publishable_Z6ppaISehrCvgStaQfO1UA_5Oq3gNlU";
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:false } });
+const LS_KEY = "mazzukoke_mine", PIN_KEY = "mazzukoke_pin";
+const state = { queue:[], room:{ is_open:true, event_name:"Mazzukokê", message:"" }, loaded:false };
+const $app = document.getElementById("app");
 
+/* ---------- utilidades ---------- */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ytId = s => { const m = String(s||"").match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/); return m ? m[1] : (/^[\w-]{11}$/.test(String(s).trim()) ? String(s).trim() : null); };
+function mine(){ try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; } }
+function saveMine(m){ try { localStorage.setItem(LS_KEY, JSON.stringify(m)); } catch {} }
+function getPin(){ try { return localStorage.getItem(PIN_KEY) || ""; } catch { return ""; } }
+function setPin(p){ try { p ? localStorage.setItem(PIN_KEY,p) : localStorage.removeItem(PIN_KEY); } catch {} }
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+function buzz(){ try { navigator.vibrate && navigator.vibrate([300,150,300,150,600]); } catch {} }
+const byPos = (a,b)=>a.position-b.position;
+const waiting = () => state.queue.filter(q=>q.status==="waiting").sort(byPos);
+const singing = () => state.queue.find(q=>q.status==="singing");
+const called  = () => state.queue.find(q=>q.status==="called");
+const finished = () => state.queue.filter(q=>q.status==="done"||q.status==="skipped").sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at));
+const songLine = x => esc(x.song) + (x.artist ? " · " + esc(x.artist) : "");
+const ytIcon = '<svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="4" fill="#ff0033"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg>';
+
+/* ---------- dados ---------- */
+async function loadAll(){
+  const [q, r] = await Promise.all([
+    sb.from("karaoke_queue").select("*").order("position"),
+    sb.from("karaoke_room").select("*").eq("id",1).maybeSingle()
+  ]);
+  if (!q.error) state.queue = q.data || [];
+  if (!r.error && r.data) state.room = r.data;
+  state.loaded = true;
+  const m = mine(); let ch=false;
+  for (const id of Object.keys(m)) if (!state.queue.some(x=>x.id===id && ["waiting","called","singing"].includes(x.status))) { delete m[id]; ch=true; }
+  if (ch) saveMine(m);
+  // vibra quando chamam você
+  const c = called(); if (c && m[c.id] && lastCalled !== c.id) { lastCalled = c.id; buzz(); }
+  render();
+}
+let lastCalled = null, reloadT = 0;
+const soon = () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 150); };
+sb.channel("karaoke-fila")
+  .on("postgres_changes",{event:"*",schema:"public",table:"karaoke_queue"},soon)
+  .on("postgres_changes",{event:"*",schema:"public",table:"karaoke_room"},soon)
+  .subscribe();
+setInterval(loadAll, 20000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadAll(); });
+
+async function admin(action, id=null, arg=null){
+  const { data, error } = await sb.rpc("karaoke_admin",{ p_pin:getPin(), p_action:action, p_id:id, p_arg:arg });
+  if (error || data?.error){ const msg = data?.error || "Erro de conexão."; if (msg.startsWith("PIN")) { setPin(""); render(); } toast(msg); return false; }
+  loadAll(); return true;
+}
+async function guest(action, id, extra={}){
+  const m = mine();
+  const { data, error } = await sb.rpc("karaoke_guest",{ p_id:id, p_token:m[id], p_action:action, p_video:extra.video ?? null, p_video_title:extra.title ?? null });
+  if (error || data?.error){ toast(data?.error || "Erro de conexão."); return false; }
+  loadAll(); return true;
+}
+
+/* ---------- busca no YouTube ---------- */
+const search = { q:"", busy:false, results:null, pick:null, err:"" };  // pick = {id, t}
+async function doSearch(q){
+  search.q = q; search.busy = true; search.results = null; search.err = ""; render();
+  try {
+    const r = await fetch("/api/yt?q=" + encodeURIComponent(/karaok/i.test(q) ? q : q + " karaoke"));
+    search.results = r.ok ? await r.json() : [];
+    if (!search.results.length) search.err = "Nada encontrado. Tente outro nome ou cole o link.";
+  } catch { search.results = []; search.err = "Não deu pra buscar agora. Cole o link do YouTube."; }
+  search.busy = false; render();
+}
+function searchBlock(prefix){
+  const pick = search.pick;
+  if (pick) return `<div class="picked"><img src="https://i.ytimg.com/vi/${esc(pick.id)}/mqdefault.jpg" alt=""><div class="meta"><b style="white-space:normal;font-size:14px">${esc(pick.t||"Vídeo escolhido")}</b><span>Vídeo escolhido ✓</span></div>
+    <button type="button" class="iconbtn" data-unpick title="Trocar">✕</button></div>`;
+  let html = `<div class="label" style="margin:4px 0 6px">${ytIcon.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px;margin-right:6px"')}Vídeo de karaokê</div>
+    <div class="row"><input type="search" id="${prefix}-q" value="${esc(search.q)}" placeholder="Música e artista (ex.: Evidências)" enterkeyhint="search">
+    <button type="button" class="btn small" style="flex:none" data-search="${prefix}">Buscar</button></div>`;
+  if (search.busy) html += `<div class="empty">Buscando…</div>`;
+  if (search.results && search.results.length) html += `<div style="color:var(--mute);font-size:13px;margin-top:10px">${search.results.length} vídeos · toque para escolher, ▶ para testar no YouTube</div>`;
+  if (search.results) html += search.results.map(v=>`<div class="row" style="gap:6px;align-items:stretch"><button type="button" class="yt ${v.embed===false?"off":""}" data-pick="${esc(v.id)}" data-title="${esc(v.t)}" ${v.embed===false?"disabled":""}>
+      <img loading="lazy" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg" alt=""><div class="meta"><b>${esc(v.t)}</b><span>${esc(v.c)}${v.len?` · ${esc(v.len)}`:""}${v.embed===false?" · não toca na TV":""}</span></div></button>
+      <a class="iconbtn" style="flex:none;width:44px;height:auto;margin-top:8px;text-decoration:none" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener" title="Testar no YouTube">▶</a></div>`).join("");
+  if (search.err) html += `<div class="err">${esc(search.err)}</div>`;
+  html += `<details style="margin-top:10px"><summary>Já tenho o link</summary><div class="row" style="margin-top:8px"><input type="text" id="${prefix}-link" placeholder="Cole o link do YouTube"><button type="button" class="btn ghost small" data-link="${prefix}">Usar</button></div></details>`;
+  return html;
+}
+
+/* ---------- telas ---------- */
+function brand(sub){ return `<div class="brand"><img src="/icon.png" alt=""><div><h1 class="disp">${esc(state.room.event_name||"Mazzukokê")}</h1><small>${sub}</small></div></div>`; }
+function nowCard(){
+  const s = singing(), c = called();
+  if (s) return `<div class="card now"><div class="label"><span class="live">Cantando agora</span></div><div class="who disp">${esc(s.name)}</div><div class="song">${songLine(s)}</div></div>`;
+  if (c) return `<div class="card now"><div class="label">Chamando ${c.hold?"· esperando":""}</div><div class="who disp">${esc(c.name)}</div><div class="song">${songLine(c)}</div></div>`;
+  return `<div class="card now"><div class="label">Cantando agora</div><div class="who disp" style="font-size:20px;color:var(--mute)">Aguardando próximo cantor…</div></div>`;
+}
+let draft = { name:"", song:"" };
+
+function viewGuest(){
+  const m = mine(), w = waiting(), s = singing(), c = called(), ids = Object.keys(m);
+  const myW = w.map((x,i)=>({...x,pos:i+1})).filter(x=>ids.includes(x.id));
+  let my = "";
+  if (c && ids.includes(c.id)) my = `<div class="card called"><div class="label" style="color:#ffe3a1">É a sua vez!</div><div class="big disp">${esc(c.name)}, vem pro microfone! 🎤</div>
+      <p style="margin:0 0 14px">${songLine(c)}</p>
+      ${c.hold?`<p style="color:#ffe3a1;margin:0 0 12px">Tudo bem, estão esperando você.</p>`:""}
+      <div class="row"><button class="btn green" data-g="ready" data-id="${c.id}">Tô pronta(o)! Começar</button></div>
+      ${c.hold?"":`<div class="row" style="margin-top:8px"><button class="btn ghost" data-g="hold" data-id="${c.id}">✋ Espera aí, tô chegando</button></div>`}</div>`;
+  else if (s && ids.includes(s.id)) my = `<div class="card mypos"><div class="label">Sua vez</div><div class="big">🎤</div><p>Arrasa, <b>${esc(s.name)}</b>!</p></div>`;
+  else if (myW.length){ const e = myW[0];
+    my = `<div class="card mypos"><div class="label">Sua posição na fila</div><div class="big disp">${e.pos}º</div>
+      <p style="margin:6px 0 10px;color:var(--mute)">${e.pos===1?"Você é a próxima pessoa! Fica perto.":`${e.pos-1} pessoa${e.pos>2?"s":""} antes de você`}</p>
+      <p style="margin:0 0 6px"><b>${esc(e.name)}</b> · ${songLine(e)}</p>
+      ${e.video_id?`<p style="margin:0 0 14px;color:var(--mute);font-size:13px">🎬 ${esc(e.video_title||"vídeo escolhido")}</p>`:`<p class="tag warn" style="display:inline-block;margin:0 0 14px">Sem vídeo ainda</p>`}
+      <button class="btn ghost" data-g="cancel" data-id="${e.id}">Sair da fila</button></div>`; }
+
+  const form = !state.room.is_open ? `<div class="notice">A fila está fechada no momento.</div>` :
+    `<div class="card"><div class="label">${myW.length?"Colocar outra música":"Entrar na fila"}</div>
+     <form id="joinForm" autocomplete="off">
+      <div class="field"><label for="f-name">Seu nome</label><input id="f-name" type="text" maxlength="40" required value="${esc(draft.name)}" placeholder="Como te chamamos no microfone"></div>
+      <div class="field"><label for="f-song">Música</label><input id="f-song" type="text" maxlength="80" required value="${esc(draft.song)}" placeholder="Qual música vai cantar? (e artista)"></div>
+      <div class="field">${searchBlock("f")}</div>
+      <button class="btn" type="submit">Entrar na fila 🎤</button><div class="err" id="joinErr"></div>
+     </form></div>`;
+
+  return `<div class="wrap">${brand("Fila do karaokê ao vivo")}
+    ${state.room.message?`<div class="notice">📣 ${esc(state.room.message)}</div>`:""}
+    ${my}${nowCard()}${form}
+    <div class="card"><div class="label">Fila (${w.length})</div>${w.length?`<ul class="list">${w.map((x,i)=>`<li class="item ${m[x.id]?"me":""}"><div class="num">${i+1}</div><div class="meta"><b>${esc(x.name)}${m[x.id]?" (você)":""}</b><span>${songLine(x)}</span></div></li>`).join("")}</ul>`:`<div class="empty">Ninguém na fila ainda. Seja a primeira pessoa! 🎤</div>`}</div>
+    <div class="foot">Atualiza sozinho · <a href="#/painel">Painel do anfitrião</a></div></div>`;
+}
+
+function viewLogin(){
+  return `<div class="wrap">${brand("Painel do anfitrião")}<div class="card"><form id="loginForm">
+    <div class="field"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">Entrar</button><div class="err" id="loginErr"></div></form></div>
+    <div class="foot"><a href="#/">← Voltar para a fila</a></div></div>`;
+}
+
+let editVideo = null; // id do item com busca de vídeo aberta no painel
+function viewPanel(){
+  const w = waiting(), s = singing(), c = called(), f = finished().slice(0,20);
+  const top = c ? `<div class="row" style="margin-bottom:8px"><button class="btn green" data-a="start">▶️ Começar agora</button>${c.hold?"":`<button class="btn gold" data-a="hold">✋ Esperar</button>`}</div>
+      <div class="row" style="margin-bottom:14px"><button class="btn ghost" data-a="next">⏭ Pular ${esc(c.name)}</button></div>`
+    : `<div class="row" style="margin-bottom:14px"><button class="btn" data-a="next">${s?"⏭ Terminar e chamar próximo":"📣 Chamar primeiro da fila"}</button></div>`;
+  const vidTag = x => x.video_id ? `<span class="tag">🎬</span>` : `<span class="tag warn">sem vídeo</span>`;
+  return `<div class="wrap">${brand("Painel do anfitrião")}
+    ${nowCard()}${top}
+    <div class="card"><div class="label">Fila (${w.length})</div>
+      ${w.length?`<ul class="list">${w.map((x,i)=>`<li class="item" style="flex-wrap:wrap"><div class="num">${i+1}</div>
+        <div class="meta"><b>${esc(x.name)}</b><span>${songLine(x)}</span></div>${vidTag(x)}
+        <div class="actions" style="width:100%">
+          <button class="iconbtn" title="Subir" data-a="up" data-id="${x.id}" ${i===0?"disabled":""}>↑</button>
+          <button class="iconbtn" title="Descer" data-a="down" data-id="${x.id}" ${i===w.length-1?"disabled":""}>↓</button>
+          <button class="iconbtn" title="Vídeo" data-ev="${x.id}">🎬</button>
+          <button class="iconbtn" title="Chamar agora" data-a="call" data-id="${x.id}">📣</button>
+          <button class="iconbtn del" title="Remover" data-a="delete" data-id="${x.id}" data-confirm="Remover ${esc(x.name)} da fila?">✕</button>
+        </div>
+        ${editVideo===x.id?`<div style="width:100%;margin-top:8px">${searchBlock("e")}<div class="row" style="margin-top:8px"><button class="btn small" data-savevid="${x.id}">Salvar vídeo</button><button class="btn ghost small" data-ev="">Fechar</button></div></div>`:""}
+        </li>`).join("")}</ul>`:`<div class="empty">Fila vazia</div>`}</div>
+
+    <div class="card"><div class="label">Adicionar alguém (sem celular)</div><form id="addForm" autocomplete="off">
+      <div class="field"><input id="a-name" type="text" maxlength="40" required placeholder="Nome"></div>
+      <div class="field"><input id="a-song" type="text" maxlength="80" required placeholder="Música e artista"></div>
+      ${editVideo==="new"?`<div class="field">${searchBlock("a")}</div>`:`<div class="field"><button type="button" class="btn ghost small" data-ev="new">🎬 Escolher vídeo</button></div>`}
+      <button class="btn ghost" type="submit">+ Adicionar ao fim da fila</button></form></div>
+
+    <div class="card"><div class="switch"><div><b>Fila aberta</b><div style="color:var(--mute);font-size:14px">Desligue para parar de receber inscrições</div></div>
+      <button class="toggle ${state.room.is_open?"on":""}" data-a="open" aria-label="Abrir ou fechar fila"></button></div><hr>
+      <form id="msgForm"><div class="field"><label for="m-text">Aviso para todos (celular e TV)</label><input id="m-text" type="text" maxlength="140" value="${esc(state.room.message)}" placeholder="ex.: Intervalo de 10 min!"></div>
+      <button class="btn ghost small" type="submit">Salvar aviso</button></form></div>
+
+    ${f.length?`<div class="card"><div class="label">Já cantaram</div><ul class="list">${f.map(x=>`<li class="item"><div class="meta"><b>${esc(x.name)}</b><span>${esc(x.song)}</span></div>
+      <span class="tag">${x.status==="done"?"cantou":"pulou"}</span><button class="iconbtn" title="Voltar para a fila" data-a="requeue" data-id="${x.id}">↺</button></li>`).join("")}</ul></div>`:""}
+
+    <details class="card"><summary>Configurações</summary><div style="margin-top:14px">
+      <form id="pinForm"><div class="field"><label for="newpin">Trocar PIN</label><input id="newpin" type="password" minlength="4" maxlength="32" placeholder="Novo PIN (mín. 4)"></div><button class="btn ghost small" type="submit">Salvar PIN</button></form><hr>
+      <div class="row"><button class="btn danger small" data-a="clear_done" data-confirm="Apagar o histórico de quem já cantou?">Limpar histórico</button>
+      <button class="btn danger small" data-a="clear_all" data-confirm="Apagar TUDO (fila e histórico)? Use no fim da festa.">Zerar tudo</button></div><hr>
+      <button class="btn ghost small" id="logout">Sair do painel</button></div></details>
+    <div class="foot"><a href="#/">Ver a fila como convidado</a></div></div>`;
+}
+
+/* ---------- render ---------- */
+const route = () => location.hash.replace(/^#\/?/,"");
+function render(){
+  const n=document.getElementById("f-name"), so=document.getElementById("f-song");
+  if (n) draft = { name:n.value, song:so.value };
+  const act = document.activeElement, aid = act && act.id, caret = act && act.selectionStart;
+  const keepVals = {}; ["a-name","a-song","m-text","f-link","e-link","a-link","newpin","f-q","a-q","e-q"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
+  const y = window.scrollY;
+  if (!state.loaded) { $app.innerHTML = `<div class="wrap">${brand("Carregando…")}</div>`; return; }
+  const r = route();
+  $app.innerHTML = r==="painel" ? (getPin()?viewPanel():viewLogin()) : viewGuest();
+  for (const k in keepVals){ const el=document.getElementById(k); if (el) el.value = keepVals[k]; }
+  if (aid){ const el=document.getElementById(aid); if (el){ el.focus({preventScroll:true}); try{ el.setSelectionRange(caret,caret);}catch{} } }
+  window.scrollTo(0,y);
+}
+window.addEventListener("hashchange", ()=>{ search.results=null; search.pick=null; editVideo=null; render(); window.scrollTo(0,0); });
+
+/* ---------- eventos ---------- */
+$app.addEventListener("keydown", e=>{
+  if (e.key==="Enter" && e.target.id && /-q$/.test(e.target.id)){ e.preventDefault(); document.querySelector(`[data-search="${e.target.id[0]}"]`)?.click(); }
+});
+// o campo de busca começa com o nome da música
+$app.addEventListener("input", e=>{ if (e.target.id==="f-song" || e.target.id==="a-song"){ const q=document.getElementById(e.target.id[0]+"-q"); if (q && (!q.value || q.dataset.auto)) { q.value=e.target.value; q.dataset.auto="1"; search.q=e.target.value; } } if (/-q$/.test(e.target.id||"")) { delete e.target.dataset.auto; search.q=e.target.value; } });
+$app.addEventListener("submit", async e=>{
+  e.preventDefault(); const id = e.target.id;
+  if (id==="joinForm"){
+    const b=e.target.querySelector("button[type=submit]"); b.disabled=true;
+    const name=document.getElementById("f-name").value.trim(), song=document.getElementById("f-song").value.trim();
+    try { localStorage.setItem("mazzukoke_name", name); } catch {}
+    const { data, error } = await sb.rpc("karaoke_join",{ p_name:name, p_song:song, p_artist:"", p_video:search.pick?.id ?? null, p_video_title:search.pick?.t ?? null });
+    if (error || data?.error){ document.getElementById("joinErr").textContent = data?.error || "Não deu certo, tente de novo."; b.disabled=false; return; }
+    const m=mine(); m[data.id]=data.token; saveMine(m);
+    draft = { name, song:"" }; search.results=null; search.pick=null;
+    toast("Você está na fila! 🎤"); await loadAll(); window.scrollTo({top:0,behavior:"smooth"});
+  }
+  if (id==="loginForm"){
+    const pin=document.getElementById("pin").value;
+    const { data, error } = await sb.rpc("karaoke_admin_login",{ p_pin:pin });
+    if (error || data?.error){ document.getElementById("loginErr").textContent = data?.error || "Erro de conexão."; return; }
+    setPin(pin); render();
+  }
+  if (id==="addForm"){
+    const arg = JSON.stringify({ name:document.getElementById("a-name").value, song:document.getElementById("a-song").value, artist:"", video:search.pick?.id ?? null, video_title:search.pick?.t ?? null });
+    if (await admin("add", null, arg)) { e.target.reset(); search.pick=null; search.results=null; editVideo=null; toast("Adicionado"); }
+  }
+  if (id==="msgForm"){ if (await admin("message", null, document.getElementById("m-text").value)) toast("Aviso salvo"); }
+  if (id==="pinForm"){ const np=document.getElementById("newpin").value; if (await admin("change_pin", null, np)) { setPin(np); toast("PIN trocado"); } }
+});
+
+$app.addEventListener("click", async e=>{
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id==="logout"){ setPin(""); location.hash="#/"; return; }
+  if (b.dataset.search !== undefined){
+    const typed = document.getElementById(b.dataset.search+"-q")?.value || "";
+    const q = typed.trim() || (b.dataset.search==="f" ? document.getElementById("f-song")?.value
+            : b.dataset.search==="a" ? document.getElementById("a-song")?.value
+            : (state.queue.find(x=>x.id===editVideo)||{}).song) || "";
+    if (!q.trim()){ toast("Escreva o nome da música primeiro"); return; }
+    doSearch(q.trim()); return;
+  }
+  if (b.dataset.pick){ search.pick = { id:b.dataset.pick, t:b.dataset.title }; search.results=null; render(); return; }
+  if (b.dataset.unpick !== undefined){ search.pick=null; render(); return; }
+  if (b.dataset.link){ const v = ytId(document.getElementById(b.dataset.link+"-link").value); if (!v){ toast("Link do YouTube inválido"); return; } search.pick={ id:v, t:"" }; search.results=null; render(); return; }
+  if (b.dataset.ev !== undefined){ editVideo = b.dataset.ev || null; search.results=null; search.pick=null; render(); return; }
+  if (b.dataset.savevid){ if (!search.pick){ toast("Escolha um vídeo"); return; } if (await admin("video", b.dataset.savevid, JSON.stringify({ video:search.pick.id, video_title:search.pick.t||null }))) { editVideo=null; search.pick=null; toast("Vídeo salvo"); } return; }
+  if (b.dataset.g){
+    if (b.dataset.g==="cancel" && !confirm("Sair da fila?")) return;
+    b.disabled = true;
+    if (await guest(b.dataset.g, b.dataset.id) && b.dataset.g==="cancel"){ const m=mine(); delete m[b.dataset.id]; saveMine(m); toast("Você saiu da fila"); }
+    b.disabled = false; return;
+  }
+  const a=b.dataset.a; if (!a) return;
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+  b.disabled=true;
+  if (a==="open") await admin("open", null, String(!state.room.is_open)); else await admin(a, b.dataset.id || null);
+  b.disabled=false;
+});
+
+try { draft.name = localStorage.getItem("mazzukoke_name") || ""; } catch {}
+render(); loadAll();
+</script>
+</body>
+</html>
