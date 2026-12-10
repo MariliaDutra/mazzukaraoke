@@ -82,6 +82,7 @@ body.mouse #back{display:block}
   <div class="song" id="cSong"></div>
   <div class="ring" id="cRing"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" id="cArc" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg><div class="n disp" id="cNum">15</div></div>
   <div class="wait" id="cWait" style="display:none"></div>
+  <div id="cBad" style="display:none;margin-top:2vh;font-size:3vh;color:var(--gold)">⚠ O vídeo escolhido não toca fora do YouTube — escolha outro no celular</div>
   <div class="keys"><span><b>OK</b>Começar agora</span><span id="kHold"><b>←</b>Esperar</span><span><b>→</b>Pular</span></div>
   <div class="corner"><div>Entre na fila<br>pelo celular</div><div class="qr" id="qrSmall"></div></div>
 </div>
@@ -92,11 +93,14 @@ body.mouse #back{display:block}
   <p id="nSong"></p>
   <p id="nWhy" style="color:var(--gold)"></p>
   <div class="keys"><span><b>OK</b>Terminou · próximo</span></div>
+  <div class="corner"><div>Entre na fila<br>pelo celular</div><div class="qr" id="qrNovid"></div></div>
 </div>
 
 <div class="scr" id="arm">
   <h1 class="disp fill">Mazzukokê</h1>
   <p><span class="ok">OK</span>Aperte OK para ligar o karaokê</p>
+  <div class="qr" id="qrArm" style="width:30vh;height:30vh;margin-top:3vh"></div>
+  <p id="armUrl" style="font-size:2.4vh"></p>
 </div>
 
 <div id="chip"><div class="n disp fill" id="chipN"></div><div class="s" id="chipS"></div></div>
@@ -123,7 +127,7 @@ const byPos = (a, b) => a.position - b.position;
 const songLine = x => x.song + (x.artist ? ' · ' + x.artist : '');
 
 function qr(el, text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { el.textContent = text; } }
-qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
+qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); qr($('qrNovid'), FILA_URL); qr($('qrArm'), FILA_URL); $('armUrl').textContent = 'Fila: ' + FILA_URL.replace(/^https?:\/\//, ''); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
 
 /* ---------- dados ---------- */
 async function load() {
@@ -154,7 +158,7 @@ window.onYouTubeIframeAPIReady = () => {
       onStateChange: e => {
         if (e.data === YT.PlayerState.ENDED && playingFor) { const id = playingFor; playingFor = null; player('finish', id); }
       },
-      onError: e => { ytErr = { id: loadedId, code: e.data }; tick(); }
+      onError: e => { ytErr = { id: loadedId, code: e.data }; videoFailed(); }
     }
   });
 };
@@ -169,6 +173,14 @@ function play(v) {
 }
 function stopVideo() { if (ytReady && playingFor === null && loadedId) { try { const st = yt.getPlayerState(); if (st === YT.PlayerState.PLAYING) yt.pauseVideo(); } catch (e) {} } }
 
+function videoFailed() {
+  const e = queue.find(x => (x.status === 'singing' || x.status === 'called') && x.video_id && ytErr && x.video_id === ytErr.id);
+  if (!e || !once('vf' + e.id + e.video_id, 10000)) return;
+  playingFor = null; loadedId = null;
+  flash('O vídeo de ' + e.name + ' não toca fora do YouTube — ' + e.name + ' volta para a fila e escolhe outro');
+  player('video_failed', e.id);
+}
+
 /* ---------- telas ---------- */
 let screenNow = '';
 function show(id) { if (screenNow === id) return; screenNow = id; ['idle', 'call', 'novid', 'arm'].forEach(s => $(s).classList.toggle('on', s === id)); }
@@ -180,7 +192,7 @@ function chip(e) {
 }
 
 function tick() {
-  if (Date.now() - flAt > 3000) { $('msg').textContent = room.message ? '📣 ' + room.message : ''; $('msg').classList.toggle('on', !!room.message && screenNow !== ''); }
+  if (Date.now() - flAt > 6000) { $('msg').textContent = room.message ? '📣 ' + room.message : ''; $('msg').classList.toggle('on', !!room.message && screenNow !== ''); }
   $('iTitle').textContent = room.event_name || 'Mazzukokê';
   if (!armed) { show('arm'); return; }
   const s = queue.find(x => x.status === 'singing');
@@ -188,22 +200,24 @@ function tick() {
   const w = queue.filter(x => x.status === 'waiting').sort(byPos);
 
   if (s) {
-    if (s.video_id && !(ytErr && ytErr.id === s.video_id)) {
+    if (s.video_id && ytErr && ytErr.id === s.video_id) { videoFailed(); return; }
+    if (s.video_id) {
       show(''); ['idle', 'call', 'novid', 'arm'].forEach(x => $(x).classList.remove('on'));
       playingFor = s.id; play(s.video_id); chip(s);
     } else {
-      playingFor = null; stopVideo(); show('novid');
+      playingFor = null; stopVideo(); show('novid'); $('chip').classList.remove('on');
       $('nWho').textContent = s.name; $('nSong').textContent = songLine(s);
-      $('nWhy').textContent = !s.video_id ? 'Sem vídeo escolhido — cantando no gogó!' : 'O dono desse vídeo não deixa tocar fora do YouTube. Aperte → para pular.';
+      $('nWhy').textContent = 'Sem vídeo escolhido — cantando no gogó!';
     }
     return;
   }
   playingFor = null; chipFor = null; $('chip').classList.remove('on');
 
   if (c) {
-    stopVideo(); if (c.video_id) cue(c.video_id);
+    stopVideo(); if (c.video_id) { if (ytErr && ytErr.id === c.video_id) { videoFailed(); return; } cue(c.video_id); }
     show('call');
     $('cWho').textContent = c.name; $('cSong').textContent = songLine(c);
+    $('cBad').style.display = (!c.video_id && c.video_bad) ? 'block' : 'none';
     const nx = w[0]; $('cNext').innerHTML = nx ? 'Depois: <b></b>' : ''; if (nx) $('cNext').querySelector('b').textContent = nx.name;
     const left = Math.max(0, Math.ceil(COUNT - (now() - new Date(c.called_at).getTime()) / 1000));
     if (c.hold) {

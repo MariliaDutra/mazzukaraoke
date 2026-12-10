@@ -166,7 +166,7 @@ async function doSearch(q){
 }
 function searchBlock(prefix){
   const pick = search.pick;
-  if (pick) return `<div class="picked"><img src="https://i.ytimg.com/vi/${esc(pick.id)}/mqdefault.jpg" alt=""><div class="meta"><b style="white-space:normal;font-size:14px">${esc(pick.t||"Vídeo escolhido")}</b><span>Vídeo escolhido ✓</span></div>
+  if (pick) return `<div class="picked" ${pick.testing?'style="border-color:var(--gold);background:rgba(255,201,74,.08)"':""}><img src="https://i.ytimg.com/vi/${esc(pick.id)}/mqdefault.jpg" alt=""><div class="meta"><b style="white-space:normal;font-size:14px">${esc(pick.t||"Vídeo escolhido")}</b><span>${pick.testing?"Testando se toca na TV…":"Toca na TV ✓"}</span></div>
     <button type="button" class="iconbtn" data-unpick title="Trocar">✕</button></div>`;
   let html = `<div class="label" style="margin:4px 0 6px">${ytIcon.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px;margin-right:6px"')}Vídeo de karaokê</div>
     <div class="row"><input type="search" id="${prefix}-q" value="${esc(search.q)}" placeholder="Música e artista (ex.: Evidências)" enterkeyhint="search">
@@ -181,6 +181,40 @@ function searchBlock(prefix){
   return html;
 }
 
+/* ---------- teste: o vídeo toca fora do YouTube? ---------- */
+// Toca o vídeo sem som num player escondido. Se o YouTube der erro (101/150), o dono não deixa
+// tocar fora do YouTube e o vídeo não serve para a TV.
+let ytApi = null;
+function loadYT(){
+  if (ytApi) return ytApi;
+  ytApi = new Promise(res=>{ window.onYouTubeIframeAPIReady = ()=>res(); const t=document.createElement("script"); t.src="https://www.youtube.com/iframe_api"; document.head.appendChild(t); });
+  return ytApi;
+}
+const tested = {}; // id -> "ok" | "bad"
+async function testVideo(id){
+  if (tested[id]) return tested[id];
+  await loadYT();
+  return new Promise(res=>{
+    const box=document.createElement("div"); box.style.cssText="position:fixed;left:-9999px;top:0;width:200px;height:120px;opacity:0;pointer-events:none";
+    const el=document.createElement("div"); box.appendChild(el); document.body.appendChild(box);
+    let done=false, pl=null;
+    const end=r=>{ if(done) return; done=true; clearTimeout(t); tested[id]=r; try{ pl&&pl.destroy(); }catch{} box.remove(); res(r); };
+    const t=setTimeout(()=>end("ok"), 9000); // sem resposta: deixa escolher
+    pl=new YT.Player(el,{ width:200, height:120, videoId:id, playerVars:{ autoplay:1, mute:1, playsinline:1, controls:0 },
+      events:{ onReady:e=>{ try{ e.target.mute(); e.target.playVideo(); }catch{} },
+               onStateChange:e=>{ if (e.data===1) end("ok"); },
+               onError:e=>{ end([2,5].includes(e.data) ? "ok" : "bad"); } } });
+  });
+}
+async function pickVideo(id, title){
+  search.pick = { id, t:title, testing:true }; render();
+  const r = await testVideo(id);
+  if (!search.pick || search.pick.id !== id) return;
+  if (r==="bad"){ search.pick=null; search.err="Esse vídeo não toca fora do YouTube (o dono bloqueou). Escolha outro."; if (search.results) search.results = search.results.map(v=>v.id===id?{...v,embed:false}:v); toast("Esse vídeo não toca na TV"); }
+  else search.pick.testing=false;
+  render();
+}
+
 /* ---------- telas ---------- */
 function brand(sub){ return `<div class="brand"><img src="/icon.png" alt=""><div><h1 class="disp">${esc(state.room.event_name||"Mazzukokê")}</h1><small>${sub}</small></div></div>`; }
 function nowCard(){
@@ -189,7 +223,7 @@ function nowCard(){
   if (c) return `<div class="card now"><div class="label">Chamando ${c.hold?"· esperando":""}</div><div class="who disp">${esc(c.name)}</div><div class="song">${songLine(c)}</div></div>`;
   return `<div class="card now"><div class="label">Cantando agora</div><div class="who disp" style="font-size:20px;color:var(--mute)">Aguardando próximo cantor…</div></div>`;
 }
-let draft = { name:"", song:"" };
+let draft = { name:"", song:"" }, editMine = null;
 
 function viewGuest(){
   const m = mine(), w = waiting(), s = singing(), c = called(), ids = Object.keys(m);
@@ -205,10 +239,15 @@ function viewGuest(){
     my = `<div class="card mypos"><div class="label">Sua posição na fila</div><div class="big disp">${e.pos}º</div>
       <p style="margin:6px 0 10px;color:var(--mute)">${e.pos===1?"Você é a próxima pessoa! Fica perto.":`${e.pos-1} pessoa${e.pos>2?"s":""} antes de você`}</p>
       <p style="margin:0 0 6px"><b>${esc(e.name)}</b> · ${songLine(e)}</p>
-      ${e.video_id?`<p style="margin:0 0 14px;color:var(--mute);font-size:13px">🎬 ${esc(e.video_title||"vídeo escolhido")}</p>`:`<p class="tag warn" style="display:inline-block;margin:0 0 14px">Sem vídeo ainda</p>`}
+      ${(!e.video_id && e.video_bad)?`<div class="notice" style="text-align:left">⚠ O vídeo que você escolheu não tocou na TV. Você continua na fila — escolha outro vídeo aqui embaixo.</div>`:""}
+      ${e.video_id?`<p style="margin:0 0 10px;color:var(--mute);font-size:13px">🎬 ${esc(e.video_title||"vídeo escolhido")}</p>`:`<p class="tag warn" style="display:inline-block;margin:0 0 10px">Sem vídeo ainda</p>`}
+      ${(editMine===e.id || (!e.video_id && e.video_bad))?`<div style="text-align:left;margin-bottom:10px">${searchBlock("m")}<div class="row" style="margin-top:8px"><button class="btn small" data-mysave="${e.id}">Salvar vídeo</button>${(!e.video_id && e.video_bad)?"":`<button class="btn ghost small" data-myedit="">Fechar</button>`}</div></div>`
+        :`<button class="btn ghost small" style="margin-bottom:10px" data-myedit="${e.id}">🎬 Trocar vídeo</button>`}
       <button class="btn ghost" data-g="cancel" data-id="${e.id}">Sair da fila</button></div>`; }
 
+  const cardSearch = myW.some(e=>editMine===e.id || (!e.video_id && e.video_bad));
   const form = !state.room.is_open ? `<div class="notice">A fila está fechada no momento.</div>` :
+    cardSearch ? "" :
     `<div class="card"><div class="label">${myW.length?"Colocar outra música":"Entrar na fila"}</div>
      <form id="joinForm" autocomplete="off">
       <div class="field"><label for="f-name">Seu nome</label><input id="f-name" type="text" maxlength="40" required value="${esc(draft.name)}" placeholder="Como te chamamos no microfone"></div>
@@ -281,7 +320,7 @@ function render(){
   const n=document.getElementById("f-name"), so=document.getElementById("f-song");
   if (n) draft = { name:n.value, song:so.value };
   const act = document.activeElement, aid = act && act.id, caret = act && act.selectionStart;
-  const keepVals = {}; ["a-name","a-song","m-text","f-link","e-link","a-link","newpin","f-q","a-q","e-q"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
+  const keepVals = {}; ["a-name","a-song","m-text","f-link","e-link","a-link","m-link","newpin","f-q","a-q","e-q","m-q"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
   const y = window.scrollY;
   if (!state.loaded) { $app.innerHTML = `<div class="wrap">${brand("Carregando…")}</div>`; return; }
   const r = route();
@@ -301,6 +340,7 @@ $app.addEventListener("input", e=>{ if (e.target.id==="f-song" || e.target.id===
 $app.addEventListener("submit", async e=>{
   e.preventDefault(); const id = e.target.id;
   if (id==="joinForm"){
+    if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
     const b=e.target.querySelector("button[type=submit]"); b.disabled=true;
     const name=document.getElementById("f-name").value.trim(), song=document.getElementById("f-song").value.trim();
     try { localStorage.setItem("mazzukoke_name", name); } catch {}
@@ -317,6 +357,7 @@ $app.addEventListener("submit", async e=>{
     setPin(pin); render();
   }
   if (id==="addForm"){
+    if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
     const arg = JSON.stringify({ name:document.getElementById("a-name").value, song:document.getElementById("a-song").value, artist:"", video:search.pick?.id ?? null, video_title:search.pick?.t ?? null });
     if (await admin("add", null, arg)) { e.target.reset(); search.pick=null; search.results=null; editVideo=null; toast("Adicionado"); }
   }
@@ -331,15 +372,23 @@ $app.addEventListener("click", async e=>{
     const typed = document.getElementById(b.dataset.search+"-q")?.value || "";
     const q = typed.trim() || (b.dataset.search==="f" ? document.getElementById("f-song")?.value
             : b.dataset.search==="a" ? document.getElementById("a-song")?.value
+            : b.dataset.search==="m" ? (state.queue.find(x=>x.id===(editMine||Object.keys(mine()).find(k=>state.queue.some(q=>q.id===k))))||{}).song
             : (state.queue.find(x=>x.id===editVideo)||{}).song) || "";
     if (!q.trim()){ toast("Escreva o nome da música primeiro"); return; }
     doSearch(q.trim()); return;
   }
-  if (b.dataset.pick){ search.pick = { id:b.dataset.pick, t:b.dataset.title }; search.results=null; render(); return; }
+  if (b.dataset.pick){ search.err=""; pickVideo(b.dataset.pick, b.dataset.title); return; }
   if (b.dataset.unpick !== undefined){ search.pick=null; render(); return; }
-  if (b.dataset.link){ const v = ytId(document.getElementById(b.dataset.link+"-link").value); if (!v){ toast("Link do YouTube inválido"); return; } search.pick={ id:v, t:"" }; search.results=null; render(); return; }
+  if (b.dataset.link){ const v = ytId(document.getElementById(b.dataset.link+"-link").value); if (!v){ toast("Link do YouTube inválido"); return; } search.err=""; pickVideo(v, ""); return; }
   if (b.dataset.ev !== undefined){ editVideo = b.dataset.ev || null; search.results=null; search.pick=null; render(); return; }
-  if (b.dataset.savevid){ if (!search.pick){ toast("Escolha um vídeo"); return; } if (await admin("video", b.dataset.savevid, JSON.stringify({ video:search.pick.id, video_title:search.pick.t||null }))) { editVideo=null; search.pick=null; toast("Vídeo salvo"); } return; }
+  if (b.dataset.savevid){ if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; } if (!search.pick){ toast("Escolha um vídeo"); return; } if (await admin("video", b.dataset.savevid, JSON.stringify({ video:search.pick.id, video_title:search.pick.t||null }))) { editVideo=null; search.pick=null; toast("Vídeo salvo"); } return; }
+  if (b.dataset.myedit !== undefined){ editMine = b.dataset.myedit || null; search.results=null; search.pick=null; search.q = editMine ? ((state.queue.find(x=>x.id===editMine)||{}).song||"") : ""; render(); return; }
+  if (b.dataset.mysave){
+    if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
+    if (!search.pick){ toast("Escolha um vídeo"); return; }
+    if (await guest("video", b.dataset.mysave, { video:search.pick.id, title:search.pick.t||null })){ editMine=null; search.pick=null; search.results=null; toast("Vídeo trocado"); }
+    return;
+  }
   if (b.dataset.g){
     if (b.dataset.g==="cancel" && !confirm("Sair da fila?")) return;
     b.disabled = true;
