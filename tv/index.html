@@ -131,19 +131,16 @@ qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); qr($('qrNovid'), FILA_URL)
 
 /* ---------- dados ---------- */
 async function load() {
-  const [q, r] = await Promise.all([
-    sb.from('karaoke_queue').select('*').in('status', ['waiting', 'called', 'singing']).order('position'),
-    sb.from('karaoke_room').select('*').eq('id', 1).maybeSingle()
-  ]);
-  if (!q.error) queue = q.data || [];
-  if (!r.error && r.data) room = r.data;
+  // os dados ficam na gaveta "mazzukoke" do Supabase; a página lê tudo por uma função
+  const { data, error } = await sb.rpc('karaoke_estado');
+  if (!error && data) { queue = (data.fila || []).filter(x => ['waiting', 'called', 'singing'].includes(x.status)); if (data.sala) room = data.sala; }
   tick();
 }
 async function syncClock() { const { data } = await sb.rpc('karaoke_now'); if (data) skew = new Date(data).getTime() - Date.now(); }
 let lt = 0; const soon = () => { clearTimeout(lt); lt = setTimeout(load, 120); };
 sb.channel('karaoke-tv')
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'karaoke_queue' }, soon)
-  .on('postgres_changes', { event: '*', schema: 'public', table: 'karaoke_room' }, soon)
+  .on('postgres_changes', { event: '*', schema: 'mazzukoke', table: 'fila' }, soon)
+  .on('postgres_changes', { event: '*', schema: 'mazzukoke', table: 'sala' }, soon)
   .subscribe();
 setInterval(load, 15000);
 const player = (action, id) => sb.rpc('karaoke_player', { p_action: action, p_id: id || null }).then(soon, soon);

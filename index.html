@@ -119,12 +119,9 @@ const ytIcon = '<svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14
 
 /* ---------- dados ---------- */
 async function loadAll(){
-  const [q, r] = await Promise.all([
-    sb.from("karaoke_queue").select("*").order("position"),
-    sb.from("karaoke_room").select("*").eq("id",1).maybeSingle()
-  ]);
-  if (!q.error) state.queue = q.data || [];
-  if (!r.error && r.data) state.room = r.data;
+  // os dados ficam na gaveta "mazzukoke" do Supabase; a página lê tudo por uma função
+  const { data, error } = await sb.rpc("karaoke_estado");
+  if (!error && data){ state.queue = data.fila || []; if (data.sala) state.room = data.sala; }
   state.loaded = true;
   const m = mine(); let ch=false;
   for (const id of Object.keys(m)) if (!state.queue.some(x=>x.id===id && ["waiting","called","singing"].includes(x.status))) { delete m[id]; ch=true; }
@@ -136,8 +133,8 @@ async function loadAll(){
 let lastCalled = null, reloadT = 0;
 const soon = () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 150); };
 sb.channel("karaoke-fila")
-  .on("postgres_changes",{event:"*",schema:"public",table:"karaoke_queue"},soon)
-  .on("postgres_changes",{event:"*",schema:"public",table:"karaoke_room"},soon)
+  .on("postgres_changes",{event:"*",schema:"mazzukoke",table:"fila"},soon)
+  .on("postgres_changes",{event:"*",schema:"mazzukoke",table:"sala"},soon)
   .subscribe();
 setInterval(loadAll, 20000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadAll(); });

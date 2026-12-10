@@ -18,4 +18,4 @@ A pessoa chamada também pode tocar em "Tô pronta" ou "Espera aí" no celular. 
 - `api/yt.js`: busca de karaokê no YouTube (Vercel), marca os vídeos que não tocam fora do YouTube.
 - `app-android/`: app da TV; `sh app-android/build.sh` gera o `mazzukoke.apk`.
 
-Dados: Supabase, projeto mazzuka-jamboree, tabelas `karaoke_*`.
+Dados: Supabase, projeto mazzuka-jamboree, gaveta (schema) `mazzukoke`: tabelas `fila`, `sala`, `tokens` e `segredos`. As páginas usam as funções `public.karaoke_*` (a gaveta não fica aberta na API); o tempo real escuta `mazzukoke.fila` e `mazzukoke.sala`.
