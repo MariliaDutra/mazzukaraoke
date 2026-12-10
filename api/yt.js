@@ -1,5 +1,5 @@
 // Busca de vídeos de karaokê no YouTube, sem chave de API: /api/yt?q=texto -> [{ id, t, c, len, embed }]
-// embed=false: o dono do vídeo não deixa tocar fora do YouTube (não serve para a TV).
+// Se o vídeo toca fora do YouTube é testado no celular, num player escondido.
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 const decode = s => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
@@ -34,11 +34,8 @@ module.exports = async (req, res) => {
         };
         try { walk(JSON.parse(m[1])); } catch (e) {}
       }
-      // confere se o dono do vídeo deixa tocar fora do YouTube
-      const out = await Promise.all(found.map(async v => {
-        try { const w = await page('https://www.youtube.com/watch?v=' + v.id); return Object.assign(v, { embed: !/"playableInEmbed":false/.test(w) }); }
-        catch (e) { return v; }
-      }));
+      // se toca fora do YouTube quem testa é o celular (o YouTube só diz de verdade na hora de tocar)
+      const out = found;
       res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800');
       return res.status(200).json(out);
     }
