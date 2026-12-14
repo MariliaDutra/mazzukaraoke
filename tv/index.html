@@ -59,6 +59,7 @@ body.mouse{cursor:default}
 #chip.on{display:block}
 #chip .n{font-size:5vh;line-height:1.2;padding-bottom:.06em} #chip .s{font-size:2.6vh;color:var(--mute);margin-top:.6vh}
 /* ligar */
+#pair{flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6vh}
 #arm{flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;cursor:pointer}
 #arm h1{font-size:12vh;line-height:1.2;padding-bottom:.08em;margin:0} #arm p{font-size:3.4vh;color:var(--mute);margin:0}
 .ok{display:inline-block;padding:1vh 2.4vh;border-radius:99px;background:var(--pink);color:#fff;font-weight:800;margin-right:1vh}
@@ -99,6 +100,13 @@ body.mouse #back{display:block}
   <div class="corner"><div>Entre na fila<br>pelo celular</div><div class="qr" id="qrNovid"></div></div>
 </div>
 
+<div class="scr" id="pair">
+  <h1 class="disp fill" style="font-size:9vh;margin:0">Mazzukokê</h1>
+  <p style="font-size:3.4vh;color:var(--mute);margin:3vh 0 1vh">Para ligar esta TV numa sala, abra o painel do anfitrião,<br>toque em <b style="color:var(--ink)">Conectar a TV</b> e digite:</p>
+  <div class="disp" id="pairNum" style="font-size:16vh;letter-spacing:.12em;line-height:1.2"></div>
+  <p style="font-size:2.4vh;color:var(--mute)">A TV entra na sala sozinha assim que o número for digitado.</p>
+</div>
+
 <div class="scr" id="arm">
   <h1 class="disp fill">Mazzukokê</h1>
   <p><span class="ok">OK</span>Aperte OK para ligar o karaokê</p>
@@ -115,7 +123,9 @@ body.mouse #back{display:block}
 const SB_URL = 'https://xuohnhiztrhxvpgiouvi.supabase.co';
 const SB_KEY = 'sb_publishable_Z6ppaISehrCvgStaQfO1UA_5Oq3gNlU';
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
-const FILA_URL = location.origin + '/';
+// sala: pelo endereço (/K7QM/tv), por ?sala= ou pela última sala conectada nesta TV
+let code = ((location.pathname.match(/^\/([A-Za-z0-9]{4})\/tv/) || [])[1] || new URLSearchParams(location.search).get('sala') || (() => { try { return localStorage.getItem('mazzukoke_tv_sala') || ''; } catch (e) { return ''; } })()).toUpperCase();
+let FILA_URL = location.origin + '/' + code;
 const COUNT = 30;
 const $ = id => document.getElementById(id);
 const isApp = /MazzukokeApp|MazzukaTVApp/.test(navigator.userAgent);
@@ -130,23 +140,50 @@ const byPos = (a, b) => a.position - b.position;
 const songLine = x => x.song + (x.artist ? ' · ' + x.artist : '');
 
 function qr(el, text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { el.textContent = text; } }
-qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); qr($('qrNovid'), FILA_URL); qr($('qrArm'), FILA_URL); $('armUrl').textContent = 'Fila: ' + FILA_URL.replace(/^https?:\/\//, ''); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
+function drawQRs() {
+  FILA_URL = location.origin + '/' + code;
+  qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); qr($('qrNovid'), FILA_URL); qr($('qrArm'), FILA_URL);
+  $('armUrl').textContent = 'Fila: ' + FILA_URL.replace(/^https?:\/\//, ''); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
+}
+// parear: a TV mostra um número de 6 dígitos e espera o anfitrião digitar no painel
+const pairNum = (() => { try { let n = localStorage.getItem('mazzukoke_tv_pair'); if (!/^[0-9]{6}$/.test(n || '')) { n = String(Math.floor(100000 + Math.random() * 900000)); localStorage.setItem('mazzukoke_tv_pair', n); } return n; } catch (e) { return String(Math.floor(100000 + Math.random() * 900000)); } })();
+$('pairNum').textContent = pairNum.slice(0, 3) + ' ' + pairNum.slice(3);
+async function pairPoll() {
+  if (code) return;
+  const { data } = await sb.rpc('karaoke_tv', { p_pair: pairNum });
+  if (data && data.codigo) setCode(data.codigo);
+}
+setInterval(pairPoll, 3000);
+function setCode(c) {
+  code = (c || '').toUpperCase();
+  try { code ? localStorage.setItem('mazzukoke_tv_sala', code) : localStorage.removeItem('mazzukoke_tv_sala'); } catch (e) {}
+  queue = []; loadedId = null; playingFor = null;
+  if (code) { drawQRs(); listen(); load(); } else { pairPoll(); tick(); }
+}
+if (code) drawQRs();
 
 /* ---------- dados ---------- */
 async function load() {
   // os dados ficam na gaveta "mazzukoke" do Supabase; a página lê tudo por uma função
-  const { data, error } = await sb.rpc('karaoke_estado');
-  if (!error && data) { queue = (data.fila || []).filter(x => ['waiting', 'called', 'singing'].includes(x.status)); if (data.sala) room = data.sala; }
+  if (!code) { tick(); return; }
+  const { data, error } = await sb.rpc('karaoke_estado', { p_codigo: code });
+  if (!error && data) {
+    if (data.erro) { setCode(''); return; }   // sala encerrada ou vencida: volta a esperar o pareamento
+    queue = (data.fila || []).filter(x => ['waiting', 'called', 'singing'].includes(x.status));
+    if (data.sala) { room = { ...data.sala, event_name: data.sala.nome }; if (salaId !== data.sala.id) { salaId = data.sala.id; listen(); } }
+  }
   tick();
 }
 async function syncClock() { const { data } = await sb.rpc('karaoke_now'); if (data) skew = new Date(data).getTime() - Date.now(); }
 let lt = 0; const soon = () => { clearTimeout(lt); lt = setTimeout(load, 120); };
-sb.channel('karaoke-tv')
-  .on('postgres_changes', { event: '*', schema: 'mazzukoke', table: 'fila' }, soon)
-  .on('postgres_changes', { event: '*', schema: 'mazzukoke', table: 'sala' }, soon)
-  .subscribe();
-setInterval(load, 15000);
-const player = (action, id) => sb.rpc('karaoke_player', { p_action: action, p_id: id || null }).then(soon, soon);
+let salaId = null, chan = null;
+function listen() {
+  if (chan) { sb.removeChannel(chan); chan = null; }
+  if (!salaId) return;
+  chan = sb.channel('karaoke-tv-' + salaId).on('postgres_changes', { event: '*', schema: 'mazzukoke', table: 'fila', filter: 'sala_id=eq.' + salaId }, soon).subscribe();
+}
+setInterval(load, 8000);
+const player = (action, id) => sb.rpc('karaoke_player', { p_codigo: code, p_action: action, p_id: id || null }).then(soon, soon);
 
 /* ---------- YouTube ---------- */
 window.onYouTubeIframeAPIReady = () => {
@@ -183,7 +220,7 @@ function videoFailed() {
 
 /* ---------- telas ---------- */
 let screenNow = '';
-function show(id) { if (screenNow === id) return; screenNow = id; ['idle', 'call', 'novid', 'arm'].forEach(s => $(s).classList.toggle('on', s === id)); }
+function show(id) { if (screenNow === id) return; screenNow = id; ['idle', 'call', 'novid', 'arm', 'pair'].forEach(s => $(s).classList.toggle('on', s === id)); }
 let chipFor = null, chipT = 0;
 function chip(e) {
   if (chipFor === e.id) return; chipFor = e.id;
@@ -194,6 +231,7 @@ function chip(e) {
 function tick() {
   if (Date.now() - flAt > 6000) { $('msg').textContent = room.message ? '📣 ' + room.message : ''; $('msg').classList.toggle('on', !!room.message && screenNow !== ''); }
   $('iTitle').textContent = room.event_name || 'Mazzukokê';
+  if (!code) { show('pair'); $('chip').classList.remove('on'); stopVideo(); return; }
   if (!armed) { show('arm'); return; }
   const s = queue.find(x => x.status === 'singing');
   const c = queue.find(x => x.status === 'called');
@@ -202,7 +240,7 @@ function tick() {
   if (s) {
     if (s.video_id && ytErr && ytErr.id === s.video_id) { videoFailed(); return; }
     if (s.video_id) {
-      show(''); ['idle', 'call', 'novid', 'arm'].forEach(x => $(x).classList.remove('on'));
+      show(''); ['idle', 'call', 'novid', 'arm', 'pair'].forEach(x => $(x).classList.remove('on'));
       playingFor = s.id; play(s.video_id); chip(s);
     } else {
       playingFor = null; stopVideo(); show('novid'); $('chip').classList.remove('on');

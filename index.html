@@ -137,8 +137,14 @@
 const SB_URL = "https://xuohnhiztrhxvpgiouvi.supabase.co";
 const SB_KEY = "sb_publishable_Z6ppaISehrCvgStaQfO1UA_5Oq3gNlU";
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth:{ persistSession:false } });
-const LS_KEY = "mazzukoke_mine", PIN_KEY = "mazzukoke_pin";
-const state = { queue:[], room:{ is_open:true, event_name:"Mazzukokê", message:"" }, loaded:false };
+// cada festa é uma sala, com código de 4 letras no endereço: mazzukaraoke.vercel.app/K7QM
+const CODE = (location.pathname.match(/^\/([A-Za-z0-9]{4})\/?$/)||[])[1]?.toUpperCase() || "";
+const LS_KEY = "mazzukoke_mine", PIN_KEY = "mazzukoke_pin_" + CODE, MASTER_KEY = "mazzukoke_master";
+const state = { queue:[], room:{ is_open:true, event_name:"Mazzukokê", message:"" }, loaded:false, gone:false, salaId:null };
+// identifica este celular (limite de 2 músicas esperando por celular)
+const DEVICE = (()=>{ try { let d = localStorage.getItem("mazzukoke_device"); if (!d){ d = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)+Date.now()); localStorage.setItem("mazzukoke_device", d); } return d; } catch { return "anon-" + Date.now(); } })();
+function getMaster(){ try { return localStorage.getItem(MASTER_KEY) || ""; } catch { return ""; } }
+function setMaster(p){ try { p ? localStorage.setItem(MASTER_KEY,p) : localStorage.removeItem(MASTER_KEY); } catch {} }
 const $app = document.getElementById("app");
 
 /* ---------- utilidades ---------- */
@@ -160,9 +166,14 @@ const ytIcon = '<svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14
 
 /* ---------- dados ---------- */
 async function loadAll(){
+  if (!CODE){ state.loaded = true; render(); return; }
   // os dados ficam na gaveta "mazzukoke" do Supabase; a página lê tudo por uma função
-  const { data, error } = await sb.rpc("karaoke_estado");
-  if (!error && data){ state.queue = data.fila || []; if (data.sala) state.room = data.sala; }
+  const { data, error } = await sb.rpc("karaoke_estado", { p_codigo: CODE });
+  if (!error && data){
+    if (data.erro){ state.gone = true; state.loaded = true; render(); return; }
+    state.gone = false; state.queue = data.fila || [];
+    if (data.sala){ state.room = { ...data.sala, event_name: data.sala.nome }; if (state.salaId !== data.sala.id){ state.salaId = data.sala.id; listen(); } }
+  }
   state.loaded = true;
   const m = mine(); let ch=false;
   for (const id of Object.keys(m)) if (!state.queue.some(x=>x.id===id && ["waiting","called","singing"].includes(x.status))) { delete m[id]; ch=true; }
@@ -173,15 +184,19 @@ async function loadAll(){
 }
 let lastCalled = null, reloadT = 0;
 const soon = () => { clearTimeout(reloadT); reloadT = setTimeout(loadAll, 150); };
-sb.channel("karaoke-fila")
-  .on("postgres_changes",{event:"*",schema:"mazzukoke",table:"fila"},soon)
-  .on("postgres_changes",{event:"*",schema:"mazzukoke",table:"sala"},soon)
-  .subscribe();
-setInterval(loadAll, 20000);
+// tempo real: só a fila desta sala; aviso e "fila aberta" chegam a cada 8 s
+let chan = null;
+function listen(){
+  if (chan) sb.removeChannel(chan);
+  chan = sb.channel("karaoke-fila-" + state.salaId)
+    .on("postgres_changes",{event:"*",schema:"mazzukoke",table:"fila",filter:"sala_id=eq."+state.salaId},soon)
+    .subscribe();
+}
+setInterval(()=>{ if (CODE) loadAll(); }, 8000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadAll(); });
 
 async function admin(action, id=null, arg=null){
-  const { data, error } = await sb.rpc("karaoke_admin",{ p_pin:getPin(), p_action:action, p_id:id, p_arg:arg });
+  const { data, error } = await sb.rpc("karaoke_admin",{ p_codigo:CODE, p_pin:getPin(), p_action:action, p_id:id, p_arg:arg });
   if (error || data?.error){ const msg = data?.error || "Erro de conexão."; if (msg.startsWith("PIN")) { setPin(""); render(); } toast(msg); return false; }
   loadAll(); return true;
 }
@@ -314,6 +329,76 @@ function viewGuest(){
     <div class="foot">Atualiza sozinho · <a href="#/painel">Painel do anfitrião</a></div></div>`;
 }
 
+function viewNoRoom(){
+  return `<div class="wrap">${brand("Karaokê com fila pelo celular")}
+    <div class="card" style="text-align:center"><div style="font-size:48px">📺</div>
+      <p style="font-size:18px;margin:8px 0 6px"><b>Escaneie o QR code que aparece na TV da festa</b></p>
+      <p style="color:var(--mute);margin:0 0 16px">ou digite o código da sala (4 letras):</p>
+      <form id="goRoom" class="row"><input id="go-code" type="text" maxlength="4" placeholder="K7QM" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:.2em"><button class="btn" style="flex:none;width:auto" type="submit">Entrar</button></form>
+    </div>
+    <div class="foot"><a href="/#/dona">Sou a dona</a></div></div>`;
+}
+function viewGone(){
+  return `<div class="wrap">${brand("Karaokê com fila pelo celular")}
+    <div class="card" style="text-align:center"><div style="font-size:48px">🔒</div>
+      <p style="font-size:18px;margin:8px 0 6px"><b>Essa sala não existe ou já foi encerrada</b></p>
+      <p style="color:var(--mute);margin:0">Escaneie de novo o QR code que está na TV da festa.</p></div>
+    <div class="foot"><a href="/">Início</a></div></div>`;
+}
+
+/* ---------- painel da dona: salas ---------- */
+const master = { salas:null, novo:null };
+async function masterCall(action, arg){
+  const { data, error } = await sb.rpc("karaoke_master",{ p_pin:getMaster(), p_action:action, p_arg:arg||null });
+  if (error || data?.error){ const msg = data?.error || "Erro de conexão."; if (msg.startsWith("PIN")) { setMaster(""); } toast(msg); render(); return null; }
+  master.salas = data.salas; render(); return data;
+}
+function viewMasterLogin(){
+  return `<div class="wrap">${brand("Painel da dona")}<div class="card"><form id="masterLogin">
+    <div class="field"><label for="mpin">PIN da dona</label><input id="mpin" type="password" inputmode="numeric" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">Entrar</button><div class="err" id="mErr"></div></form></div>
+    <div class="foot"><a href="/">Início</a></div></div>`;
+}
+const quando = t => { const d = new Date(t); return d.toLocaleString("pt-BR",{ weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }); };
+const faltam = t => { const m = Math.round((new Date(t) - Date.now())/60000); return m <= 0 ? "vencida" : m < 60 ? `${m} min` : `${Math.floor(m/60)} h ${m%60} min`; };
+function viewMaster(){
+  if (!master.salas){ if (!master.loading){ master.loading = true; masterCall("listar").finally(()=>{ master.loading = false; }); } return `<div class="wrap">${brand("Painel da dona")}<div class="empty">Carregando…</div></div>`; }
+  const abertas = master.salas.filter(x=>x.aberta), outras = master.salas.filter(x=>!x.aberta);
+  const base = location.origin + "/";
+  const card = x => `<div class="card" style="${x.aberta?"border-color:rgba(62,224,143,.5)":""}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div><b style="font-size:18px">${esc(x.nome)}</b><div style="color:var(--mute);font-size:14px;margin-top:2px">Código <b class="disp" style="color:var(--ink);letter-spacing:.1em">${esc(x.codigo)}</b> · ${x.esperando} na fila · ${x.cantaram} cantaram</div></div>
+        <span class="tag ${x.aberta?"ok":""}">${x.aberta?`aberta · fecha em ${faltam(x.expires_at)}`:"encerrada"}</span></div>
+      ${x.aberta?`<div class="row" style="margin-top:12px;flex-wrap:wrap">
+          <a class="btn ghost small" href="${base}${esc(x.codigo)}#/painel">🎛 Painel da sala</a>
+          <a class="btn ghost small" href="${base}${esc(x.codigo)}/tv" target="_blank">📺 TV</a>
+          <button class="btn ghost small" data-copy="${base}${esc(x.codigo)}">🔗 Copiar link da fila</button></div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap">
+          <button class="btn ghost small" data-m="renovar" data-c="${esc(x.codigo)}">+24 h</button>
+          <button class="btn ghost small" data-m="novo_pin_sala" data-c="${esc(x.codigo)}">Novo PIN do anfitrião</button>
+          <button class="btn danger small" data-m="encerrar" data-c="${esc(x.codigo)}" data-confirm="Encerrar a sala ${esc(x.nome)}? O link e o QR code param de funcionar.">Encerrar</button></div>`
+      :`<div class="row" style="margin-top:12px"><button class="btn ghost small" data-m="renovar" data-c="${esc(x.codigo)}">Reabrir por 24 h</button>
+          <button class="btn danger small" data-m="apagar" data-c="${esc(x.codigo)}" data-confirm="Apagar a sala ${esc(x.nome)} e o histórico dela?">Apagar</button></div>`}
+    </div>`;
+  return `<div class="wrap">${brand("Painel da dona")}
+    ${master.novo?`<div class="card callcard"><div class="label" style="color:#ffe3a1">Sala criada · anote o PIN, ele não aparece de novo</div>
+        <div class="who disp">${esc(master.novo.nome)}</div>
+        <p style="margin:8px 0 0;font-size:18px">Código <b class="disp" style="letter-spacing:.1em">${esc(master.novo.codigo)}</b> · PIN do anfitrião <b class="disp" style="letter-spacing:.1em">${esc(master.novo.pin)}</b></p>
+        <p style="margin:6px 0 12px;color:var(--mute);font-size:14px">Vale por 24 horas. Mande para o anfitrião o link do painel e o PIN.</p>
+        <div class="row" style="flex-wrap:wrap"><button class="btn ghost small" data-copy="${base}${esc(master.novo.codigo)}#/painel">🔗 Copiar link do painel</button><button class="btn ghost small" data-copy="Mazzukokê · ${esc(master.novo.nome)}\nPainel: ${base}${esc(master.novo.codigo)}#/painel\nPIN: ${esc(master.novo.pin)}\nTV: ${base}${esc(master.novo.codigo)}/tv">📋 Copiar tudo para mandar</button><button class="btn ghost small" data-dismiss>Fechar</button></div></div>`:""}
+    ${abertas.length < 2 ? `<div class="card"><div class="label">Nova sala (vale 24 horas)</div><form id="newRoom" autocomplete="off">
+        <div class="field"><input id="r-nome" type="text" maxlength="60" required placeholder="Nome da festa (ex.: Aniversário da Débora)"></div>
+        <div class="field"><input id="r-pin" type="text" maxlength="32" inputmode="numeric" placeholder="PIN do anfitrião (vazio = o site cria um)"></div>
+        <button class="btn" type="submit">Criar sala</button></form></div>`
+      : `<div class="notice">Já tem 2 salas abertas. Encerre uma para criar outra.</div>`}
+    ${abertas.map(card).join("")}
+    ${outras.length?`<details class="card"><summary>Salas encerradas (${outras.length})</summary><div style="margin-top:12px">${outras.map(card).join("")}</div></details>`:""}
+    <details class="card"><summary>Configurações</summary><div style="margin-top:14px">
+      <form id="masterPin"><div class="field"><label for="mnewpin">Trocar o PIN da dona</label><input id="mnewpin" type="password" minlength="4" maxlength="32" placeholder="Novo PIN (mín. 4)"></div><button class="btn ghost small" type="submit">Salvar PIN</button></form><hr>
+      <button class="btn ghost small" id="mlogout">Sair</button></div></details>
+    <div class="foot">No máximo 2 salas abertas ao mesmo tempo · cada sala fecha sozinha depois de 24 h</div></div>`;
+}
+
 function viewLogin(){
   return `<div class="wrap">${brand("Painel do anfitrião")}<div class="card"><form id="loginForm">
     <div class="field"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></div>
@@ -355,7 +440,7 @@ function viewPanel(){
       <span class="tag">${x.status==="done"?"cantou":"pulou"}</span><button class="iconbtn" title="Voltar para a fila" data-a="requeue" data-id="${x.id}">↺</button></li>`).join("")}</ul></details>` : "";
 
   const cfgCard = `<details class="card"><summary>Configurações</summary><div style="margin-top:14px">
-      <form id="pinForm"><div class="field"><label for="newpin">Trocar PIN</label><input id="newpin" type="password" minlength="4" maxlength="32" placeholder="Novo PIN (mín. 4)"></div><button class="btn ghost small" type="submit">Salvar PIN</button></form><hr>
+      <p style="margin:0 0 12px;color:var(--mute);font-size:14px">Esta sala fecha sozinha em ${faltam(state.room.expires_at)} (${quando(state.room.expires_at)}).</p>
       <div class="row"><button class="btn danger small" data-a="clear_done" data-confirm="Apagar o histórico de quem já cantou?">Limpar histórico</button>
       <button class="btn danger small" data-a="clear_all" data-confirm="Apagar TUDO (fila e histórico)? Use no fim da festa.">Zerar tudo</button></div><hr>
       <button class="btn ghost small" id="logout">Sair do painel</button></div></details>`;
@@ -374,11 +459,14 @@ function viewPanel(){
       ${editVideo===x.id?`<div class="qedit">${searchBlock("e")}<div class="row" style="margin-top:8px"><button class="btn small" data-savevid="${x.id}">Salvar vídeo</button><button class="btn ghost small" data-ev="">Fechar</button></div></div>`:""}
     </div>`).join("")}</div>` : `<div class="empty" style="padding:40px 0">Fila vazia. Quem escanear o QR code da TV aparece aqui.</div>`;
 
-  return `<div class="wrap wide">${brand("Painel do anfitrião")}
+  const tvCard = `<div class="card"><div class="label">Conectar a TV</div>
+      <p style="margin:0 0 10px;color:var(--mute);font-size:14px">Abra o app Mazzukokê na TV (ou <a href="/${esc(CODE)}/tv" target="_blank" style="color:var(--pink2)">/${esc(CODE)}/tv</a> no computador). A TV mostra um número de 6 dígitos: digite aqui.</p>
+      <form id="tvForm" class="row"><input id="tv-pair" type="text" inputmode="numeric" maxlength="6" placeholder="123456" style="letter-spacing:.2em;font-size:20px;text-align:center"><button class="btn small" style="flex:none" type="submit">Conectar</button></form></div>`;
+  return `<div class="wrap wide">${brand("Painel do anfitrião · sala " + esc(CODE))}
     <div class="panel">
       <div class="palco">${callCard}${singCard}</div>
       <div class="fila card"><div class="label" style="display:flex;justify-content:space-between;gap:8px"><span>Fila (${w.length})</span><span style="text-transform:none;letter-spacing:0;font-weight:400">arraste os cartões para mudar a ordem</span></div>${qCards}</div>
-      <div class="extras">${addCard}${roomCard}${doneCard}${cfgCard}<div class="foot"><a href="#/">Ver a fila como convidado</a> · <a href="/tv/" target="_blank">Abrir a TV</a></div></div>
+      <div class="extras">${addCard}${tvCard}${roomCard}${doneCard}${cfgCard}<div class="foot"><a href="#/">Ver a fila como convidado</a> · <a href="/tv/" target="_blank">Abrir a TV</a></div></div>
     </div></div>`;
 }
 
@@ -414,11 +502,15 @@ function render(){
   const n=document.getElementById("f-name"), so=document.getElementById("f-song");
   if (n) draft = { name:n.value, song:so.value };
   const act = document.activeElement, aid = act && act.id, caret = act && act.selectionStart;
-  const keepVals = {}; ["a-name","a-song","m-text","f-link","e-link","a-link","m-link","newpin","f-q","a-q","e-q","m-q"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
+  const keepVals = {};
+  ["a-name","a-song","a-q","r-nome","r-pin","tv-pair"].forEach(k=>{ const el=document.getElementById(k); if (el) keepVals[k]=el.value; });   // sempre guardados
+  ["m-text","f-link","e-link","a-link","m-link","mnewpin","f-q","e-q","m-q"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
   const y = window.scrollY;
   if (!state.loaded) { $app.innerHTML = `<div class="wrap">${brand("Carregando…")}</div>`; return; }
   const r = route();
-  $app.innerHTML = r==="painel" ? (getPin()?viewPanel():viewLogin()) : viewGuest();
+  $app.innerHTML = !CODE ? (r==="dona" ? (getMaster()?viewMaster():viewMasterLogin()) : viewNoRoom())
+    : state.gone ? viewGone()
+    : r==="painel" ? (getPin()?viewPanel():viewLogin()) : viewGuest();
   for (const k in keepVals){ const el=document.getElementById(k); if (el) el.value = keepVals[k]; }
   if (aid){ const el=document.getElementById(aid); if (el){ el.focus({preventScroll:true}); try{ el.setSelectionRange(caret,caret);}catch{} } }
   window.scrollTo(0,y);
@@ -434,12 +526,13 @@ $app.addEventListener("keydown", e=>{
 $app.addEventListener("input", e=>{ if (e.target.id==="f-song" || e.target.id==="a-song"){ const q=document.getElementById(e.target.id[0]+"-q"); if (q && (!q.value || q.dataset.auto)) { q.value=e.target.value; q.dataset.auto="1"; search.q=e.target.value; } } if (/-q$/.test(e.target.id||"")) { delete e.target.dataset.auto; search.q=e.target.value; } });
 $app.addEventListener("submit", async e=>{
   e.preventDefault(); const id = e.target.id;
+  if (id==="goRoom"){ const c=document.getElementById("go-code").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(c)) location.href="/"+c; else toast("O código tem 4 letras"); return; }
   if (id==="joinForm"){
     if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
     const b=e.target.querySelector("button[type=submit]"); b.disabled=true;
     const name=document.getElementById("f-name").value.trim(), song=document.getElementById("f-song").value.trim();
     try { localStorage.setItem("mazzukoke_name", name); } catch {}
-    const { data, error } = await sb.rpc("karaoke_join",{ p_name:name, p_song:song, p_artist:"", p_video:search.pick?.id ?? null, p_video_title:search.pick?.t ?? null });
+    const { data, error } = await sb.rpc("karaoke_join",{ p_codigo:CODE, p_name:name, p_song:song, p_artist:"", p_video:search.pick?.id ?? null, p_video_title:search.pick?.t ?? null, p_device:DEVICE });
     if (error || data?.error){ document.getElementById("joinErr").textContent = data?.error || "Não deu certo, tente de novo."; b.disabled=false; return; }
     const m=mine(); m[data.id]=data.token; saveMine(m);
     draft = { name, song:"" }; search.results=null; search.pick=null;
@@ -447,7 +540,7 @@ $app.addEventListener("submit", async e=>{
   }
   if (id==="loginForm"){
     const pin=document.getElementById("pin").value;
-    const { data, error } = await sb.rpc("karaoke_admin_login",{ p_pin:pin });
+    const { data, error } = await sb.rpc("karaoke_admin_login",{ p_codigo:CODE, p_pin:pin });
     if (error || data?.error){ document.getElementById("loginErr").textContent = data?.error || "Erro de conexão."; return; }
     setPin(pin); render();
   }
@@ -457,12 +550,33 @@ $app.addEventListener("submit", async e=>{
     if (await admin("add", null, arg)) { e.target.reset(); search.pick=null; search.results=null; editVideo=null; toast("Adicionado"); }
   }
   if (id==="msgForm"){ if (await admin("message", null, document.getElementById("m-text").value)) toast("Aviso salvo"); }
-  if (id==="pinForm"){ const np=document.getElementById("newpin").value; if (await admin("change_pin", null, np)) { setPin(np); toast("PIN trocado"); } }
+  if (id==="tvForm"){ const v=document.getElementById("tv-pair").value.replace(/\D/g,""); if (await admin("pair_tv", null, v)) { e.target.reset(); toast("TV conectada! 📺"); } }
+  if (id==="masterLogin"){
+    const pin=document.getElementById("mpin").value;
+    const { data, error } = await sb.rpc("karaoke_master",{ p_pin:pin, p_action:"listar", p_arg:null });
+    if (error || data?.error){ document.getElementById("mErr").textContent = data?.error || "Erro de conexão."; return; }
+    setMaster(pin); master.salas = data.salas; render();
+  }
+  if (id==="newRoom"){
+    const nome=document.getElementById("r-nome").value, pin=document.getElementById("r-pin").value;
+    const r = await masterCall("criar", { nome, pin });
+    if (r){ master.novo = { codigo:r.codigo, pin:r.pin, nome }; e.target.reset(); render(); }
+  }
+  if (id==="masterPin"){ const np=document.getElementById("mnewpin").value; if (await masterCall("trocar_pin", { pin:np })) { setMaster(np); toast("PIN da dona trocado"); e.target.reset(); } }
 });
 
 $app.addEventListener("click", async e=>{
   const b = e.target.closest("button"); if (!b) return;
   if (b.id==="logout"){ setPin(""); location.hash="#/"; return; }
+  if (b.id==="mlogout"){ setMaster(""); master.salas=null; render(); return; }
+  if (b.dataset.copy){ try { await navigator.clipboard.writeText(b.dataset.copy.replace(/\\n/g,"\n")); toast("Copiado"); } catch { toast(b.dataset.copy); } return; }
+  if (b.dataset.dismiss !== undefined){ master.novo=null; render(); return; }
+  if (b.dataset.m){
+    if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+    const r = await masterCall(b.dataset.m, { codigo:b.dataset.c });
+    if (r && b.dataset.m==="novo_pin_sala") alert("Novo PIN do anfitrião da sala " + b.dataset.c + ": " + r.pin);
+    return;
+  }
   if (b.dataset.search !== undefined){
     const typed = document.getElementById(b.dataset.search+"-q")?.value || "";
     const q = typed.trim() || (b.dataset.search==="f" ? document.getElementById("f-song")?.value
