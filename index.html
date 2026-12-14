@@ -372,21 +372,27 @@ function tutorial(x, pin){
   const base = location.origin + "/";
   const ate = x.expires_at ? new Date(x.expires_at).toLocaleString("pt-BR",{ weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "24 h";
   return `🎤 Mazzukokê · ${x.nome}
-Você é o anfitrião! Vale até ${ate}.
+Você é o anfitrião da festa! Tudo vale até ${ate}.
 
-1️⃣ Abra o painel: ${base}${x.codigo}#/painel
-PIN: ${pin || "(o que te passei)"}
+🔑 Seus dados
+• Código da sala: ${x.codigo} (4 letras/números)
+• PIN do anfitrião: ${pin || "(o que te passei)"} (é a sua senha, não passe pra ninguém)
 
-2️⃣ Ligue a TV: abra o app Mazzukokê. Vai aparecer um número de 6 dígitos. No painel, digite ele em "📺 Conectar TV".
-(No computador: ${base}${x.codigo}/tv)
+1️⃣ Entre no painel
+Abra ${base}${x.codigo}#/painel e digite o PIN.
 
-3️⃣ Os convidados escaneiam o QR code da TV e entram na fila.
+2️⃣ Ligue a TV
+Abra o app Mazzukokê na TV. Aparece um número grande de 6 dígitos (não é o PIN!). No painel, em "📺 Conectar TV", digite esse número.
+No computador, em vez do app: ${base}${x.codigo}/tv
 
-4️⃣ Pra tocar a festa:
+3️⃣ Convidados
+Eles escaneiam o QR code da TV e entram na fila pelo celular.
+
+4️⃣ Durante a festa
 • Painel: ▶ Começar · ✋ Esperar · ⏭ Pular · arraste os cartões pra mudar a ordem
 • Controle da TV: OK começa · ← espera · → pula
 
-Perdeu o link? Entre em ${base} → "Entrar como organizador", com o código ${x.codigo} e o PIN.`;
+Perdeu o link? Entre em ${base} → "Entrar como organizador" → código ${x.codigo} + PIN.`;
 }
 
 /* ---------- painel da dona: salas ---------- */
