@@ -418,7 +418,7 @@ function viewMaster(){
   const card = x => `<div class="card room ${x.aberta?"open":""}">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
         <div style="min-width:0"><b style="font-size:20px">${esc(x.nome)}</b>
-          <div style="color:var(--mute);font-size:14px;margin-top:4px">Código <b class="disp" style="color:var(--ink);letter-spacing:.1em;font-size:17px">${esc(x.codigo)}</b></div></div>
+          <div style="color:var(--mute);font-size:14px;margin-top:4px">Código <b class="disp" style="color:var(--ink);letter-spacing:.1em;font-size:17px">${esc(x.codigo)}</b>${x.aberta?` · PIN do anfitrião ${x.pin?`<b class="disp" style="color:var(--ink);letter-spacing:.1em;font-size:17px">${esc(x.pin)}</b>`:`<span style="color:#ffb0b0">não guardado (gere um novo)</span>`}`:""}</div></div>
         <span class="tag ${x.aberta?"ok":""}" style="flex:none">${x.aberta?"aberta":"encerrada"}</span></div>
       ${x.aberta?`<div class="stats">
           <div><b>${x.esperando}</b><span>na fila</span></div>
@@ -429,7 +429,7 @@ function viewMaster(){
           <a class="btn small" href="${base}${esc(x.codigo)}#/painel">🎛 Painel da sala</a>
           <a class="btn ghost small" href="${base}${esc(x.codigo)}/tv" target="_blank">📺 TV</a>
           <button class="btn ghost small" data-copy="${base}${esc(x.codigo)}">🔗 Link da fila</button>
-          <button class="btn ghost small" data-copy="${esc(tutorial(x))}">📋 Tutorial</button></div>
+          <button class="btn small" data-copy="${esc(tutorial(x, x.pin))}">📋 Copiar tutorial</button></div>
         <form class="row tvpair" data-c="${esc(x.codigo)}" style="margin-top:10px"><input type="text" inputmode="numeric" maxlength="7" placeholder="nº da TV" style="text-align:center;letter-spacing:.15em"><button class="btn small" style="flex:none;width:auto" type="submit">📺 Conectar TV</button></form>
         <div class="row" style="margin-top:8px;flex-wrap:wrap">
           <button class="btn ghost small" data-m="renovar" data-c="${esc(x.codigo)}">+24 h</button>
@@ -440,7 +440,7 @@ function viewMaster(){
           <button class="btn danger small" data-m="apagar" data-c="${esc(x.codigo)}" data-confirm="Apagar a sala ${esc(x.nome)} e o histórico dela?">Apagar</button></div>`}
     </div>`;
 
-  const novo = master.novo ? `<div class="card callcard"><div class="label" style="color:#ffe3a1">${master.novo.novoPin?"PIN novo":"Sala criada"} · anote o PIN, ele não aparece de novo</div>
+  const novo = master.novo ? `<div class="card callcard"><div class="label" style="color:#ffe3a1">${master.novo.novoPin?"PIN novo":"Sala criada"}</div>
         <div class="who disp">${esc(master.novo.nome)}</div>
         <p style="margin:8px 0 0;font-size:18px">Código <b class="disp" style="letter-spacing:.1em">${esc(master.novo.codigo)}</b> · PIN do anfitrião <b class="disp" style="letter-spacing:.1em">${esc(master.novo.pin)}</b></p>
         <p style="margin:6px 0 12px;color:var(--mute);font-size:14px">Vale por 24 horas. Copie o tutorial e mande para o anfitrião: já vai com o link, o PIN e o passo a passo.</p>
@@ -455,7 +455,7 @@ function viewMaster(){
 
   const guia = `<details class="card guide" open><summary><b>Como usar</b></summary>
       <ol>
-        <li><b>Crie a sala</b> com o nome da festa. O site dá um código de 4 letras e o PIN do anfitrião, que vale <b>24 horas</b>. O PIN só aparece uma vez: toque em <b>📋 Copiar tutorial para o anfitrião</b> e mande pelo WhatsApp (já vai link, PIN e passo a passo).</li>
+        <li><b>Crie a sala</b> com o nome da festa. O site dá um código de 4 letras e o PIN do anfitrião, que vale <b>24 horas</b>. No cartão da sala, toque em <b>📋 Copiar tutorial</b> e mande pelo WhatsApp: já vai o código, o PIN, os links e o passo a passo.</li>
         <li><b>Ligue a TV:</b> abra o app Mazzukokê na TV. Ele mostra um número grande de 6 dígitos. Digite esse número aqui, no cartão da sala, em <b>📺 Conectar TV</b> (o anfitrião também pode fazer isso no painel dele). Pronto: a TV entra na sala e lembra dela. No computador é mais fácil: o botão <b>📺 TV</b> já abre a tela da sala.</li>
         <li><b>Convidados</b> escaneiam o QR code que aparece na TV. Sem o QR (ou o código) ninguém entra na fila. Cada celular pode ter no máximo <b>2 músicas</b> esperando.</li>
         <li><b>Na TV</b>, cada pessoa é chamada com 30 s de contagem. Controle: <b>OK</b> começa agora · <b>←</b> espera · <b>→</b> pula (duas vezes no meio da música). A pessoa também pode tocar em "Tô pronta" ou "Espera aí" no celular.</li>
@@ -466,7 +466,7 @@ function viewMaster(){
       <p style="margin:10px 0 0;color:var(--mute);font-size:13px">O app instala pelo Downloader no Fire TV/Android TV com o endereço mazzukaraoke.vercel.app/mazzukoke.apk.</p></details>`;
 
   const modelo = `<details class="card"><summary><b>Tutorial do anfitrião</b> (o que você manda)</summary>
-      <p style="margin:10px 0 8px;color:var(--mute);font-size:14px">É este texto, com o nome, o link e o PIN de cada sala. Copie pelo botão 📋 da sala (o PIN só vai junto logo depois de criar a sala ou gerar um PIN novo).</p>
+      <p style="margin:10px 0 8px;color:var(--mute);font-size:14px">É este texto, já com o nome, o código, o PIN e os links de cada sala. Copie pelo botão <b>📋 Copiar tutorial</b> no cartão da sala e mande pelo WhatsApp.</p>
       <pre class="tut">${esc(tutorial({ nome:"Nome da festa", codigo:"ABCD", expires_at:new Date(Date.now()+864e5).toISOString() }, "1234"))}</pre></details>`;
   const cfg = `<details class="card"><summary>Configurações</summary><div style="margin-top:14px">
       <form id="masterPin"><div class="field"><label for="mnewpin">Trocar o PIN da dona</label><input id="mnewpin" type="password" minlength="4" maxlength="32" placeholder="Novo PIN (mín. 4)"></div><button class="btn ghost small" type="submit">Salvar PIN</button></form><hr>
