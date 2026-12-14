@@ -120,6 +120,7 @@
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 8px}
   .stats div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
   .stats b{display:block;font-size:18px}.stats span{color:var(--mute);font-size:12px}
+  .tut{white-space:pre-wrap;font-family:inherit;font-size:13px;line-height:1.5;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px;color:var(--soft,#e9dff0)}
   .guide ol{margin:12px 0 8px;padding-left:20px;display:grid;gap:10px;line-height:1.45;font-size:14px}
   .guide li::marker{color:var(--pink2);font-weight:800}
   a.btn.small{width:auto}
@@ -348,7 +349,15 @@ function viewNoRoom(){
       <p style="color:var(--mute);margin:0 0 16px">ou digite o código da sala (4 letras):</p>
       <form id="goRoom" class="row"><input id="go-code" type="text" maxlength="4" placeholder="K7QM" style="text-transform:uppercase;text-align:center;font-size:22px;letter-spacing:.2em"><button class="btn" style="flex:none;width:auto" type="submit">Entrar</button></form>
     </div>
-    <div class="foot"><a href="/#/dona">Sou a dona</a></div></div>`;
+    <div class="foot"><a href="/#/entrar">Entrar como organizador</a></div></div>`;
+}
+function viewOrg(){
+  return `<div class="wrap">${brand("Entrar como organizador")}<div class="card"><form id="orgLogin" autocomplete="off">
+    <div class="field"><label for="o-code">Código da sala</label><input id="o-code" type="text" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;letter-spacing:.2em"></div>
+    <div class="field"><label for="o-pin">PIN</label><input id="o-pin" type="password" inputmode="numeric" autocomplete="current-password" required></div>
+    <button class="btn" type="submit">Entrar</button><div class="err" id="oErr"></div>
+    <p style="margin:12px 0 0;color:var(--mute);font-size:13px">Anfitrião: código da sala + PIN da sala. Dona: deixe o código vazio e use o PIN da dona.</p></form></div>
+    <div class="foot"><a href="/">← Voltar</a></div></div>`;
 }
 function viewGone(){
   return `<div class="wrap">${brand("Karaokê com fila pelo celular")}
@@ -358,12 +367,35 @@ function viewGone(){
     <div class="foot"><a href="/">Início</a></div></div>`;
 }
 
+/* ---------- tutorial do anfitrião ---------- */
+function tutorial(x, pin){
+  const base = location.origin + "/";
+  const ate = x.expires_at ? new Date(x.expires_at).toLocaleString("pt-BR",{ weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "24 h";
+  return `🎤 Mazzukokê · ${x.nome}
+Você é o anfitrião! Vale até ${ate}.
+
+1️⃣ Abra o painel: ${base}${x.codigo}#/painel
+PIN: ${pin || "(o que te passei)"}
+
+2️⃣ Ligue a TV: abra o app Mazzukokê. Vai aparecer um número de 6 dígitos. No painel, digite ele em "📺 Conectar TV".
+(No computador: ${base}${x.codigo}/tv)
+
+3️⃣ Os convidados escaneiam o QR code da TV e entram na fila.
+
+4️⃣ Pra tocar a festa:
+• Painel: ▶ Começar · ✋ Esperar · ⏭ Pular · arraste os cartões pra mudar a ordem
+• Controle da TV: OK começa · ← espera · → pula
+
+Perdeu o link? Entre em ${base} → "Entrar como organizador", com o código ${x.codigo} e o PIN.`;
+}
+
 /* ---------- painel da dona: salas ---------- */
 const master = { salas:null, novo:null };
 async function masterCall(action, arg){
   const { data, error } = await sb.rpc("karaoke_master",{ p_pin:getMaster(), p_action:action, p_arg:arg||null });
   if (error || data?.error){ const msg = data?.error || "Erro de conexão."; if (msg.startsWith("PIN")) { setMaster(""); } toast(msg); render(); return null; }
-  master.salas = data.salas; render(); return data;
+  if (data.salas) master.salas = data.salas; else master.salas = null;   // recarrega a lista
+  render(); return data;
 }
 function viewMasterLogin(){
   return `<div class="wrap">${brand("Painel da dona")}<div class="card"><form id="masterLogin">
@@ -390,8 +422,9 @@ function viewMaster(){
         <div class="row" style="flex-wrap:wrap">
           <a class="btn small" href="${base}${esc(x.codigo)}#/painel">🎛 Painel da sala</a>
           <a class="btn ghost small" href="${base}${esc(x.codigo)}/tv" target="_blank">📺 TV</a>
-          <button class="btn ghost small" data-copy="${base}${esc(x.codigo)}">🔗 Link da fila</button></div>
-        <form class="row tvpair" data-c="${esc(x.codigo)}" style="margin-top:10px"><input type="text" inputmode="numeric" maxlength="7" placeholder="Número da TV (6 dígitos)" style="text-align:center;letter-spacing:.15em"><button class="btn small" style="flex:none;width:auto" type="submit">📺 Conectar TV</button></form>
+          <button class="btn ghost small" data-copy="${base}${esc(x.codigo)}">🔗 Link da fila</button>
+          <button class="btn ghost small" data-copy="${esc(tutorial(x))}">📋 Tutorial</button></div>
+        <form class="row tvpair" data-c="${esc(x.codigo)}" style="margin-top:10px"><input type="text" inputmode="numeric" maxlength="7" placeholder="nº da TV" style="text-align:center;letter-spacing:.15em"><button class="btn small" style="flex:none;width:auto" type="submit">📺 Conectar TV</button></form>
         <div class="row" style="margin-top:8px;flex-wrap:wrap">
           <button class="btn ghost small" data-m="renovar" data-c="${esc(x.codigo)}">+24 h</button>
           <button class="btn ghost small" data-m="novo_pin_sala" data-c="${esc(x.codigo)}">Novo PIN do anfitrião</button>
@@ -401,11 +434,12 @@ function viewMaster(){
           <button class="btn danger small" data-m="apagar" data-c="${esc(x.codigo)}" data-confirm="Apagar a sala ${esc(x.nome)} e o histórico dela?">Apagar</button></div>`}
     </div>`;
 
-  const novo = master.novo ? `<div class="card callcard"><div class="label" style="color:#ffe3a1">Sala criada · anote o PIN, ele não aparece de novo</div>
+  const novo = master.novo ? `<div class="card callcard"><div class="label" style="color:#ffe3a1">${master.novo.novoPin?"PIN novo":"Sala criada"} · anote o PIN, ele não aparece de novo</div>
         <div class="who disp">${esc(master.novo.nome)}</div>
         <p style="margin:8px 0 0;font-size:18px">Código <b class="disp" style="letter-spacing:.1em">${esc(master.novo.codigo)}</b> · PIN do anfitrião <b class="disp" style="letter-spacing:.1em">${esc(master.novo.pin)}</b></p>
-        <p style="margin:6px 0 12px;color:var(--mute);font-size:14px">Vale por 24 horas. Mande para o anfitrião o link do painel e o PIN.</p>
-        <div class="row" style="flex-wrap:wrap"><button class="btn ghost small" data-copy="${base}${esc(master.novo.codigo)}#/painel">🔗 Copiar link do painel</button><button class="btn ghost small" data-copy="Mazzukokê · ${esc(master.novo.nome)}\nPainel do anfitrião: ${base}${esc(master.novo.codigo)}#/painel\nPIN: ${esc(master.novo.pin)}\nTV: ${base}${esc(master.novo.codigo)}/tv (ou o app, conectando pelo número que aparece na TV)">📋 Copiar tudo para mandar</button><button class="btn ghost small" data-dismiss>Fechar</button></div></div>` : "";
+        <p style="margin:6px 0 12px;color:var(--mute);font-size:14px">Vale por 24 horas. Copie o tutorial e mande para o anfitrião: já vai com o link, o PIN e o passo a passo.</p>
+        <pre class="tut">${esc(tutorial(master.novo, master.novo.pin))}</pre>
+        <div class="row" style="flex-wrap:wrap"><button class="btn ghost small" data-copy="${base}${esc(master.novo.codigo)}#/painel">🔗 Copiar link do painel</button><button class="btn small" data-copy="${esc(tutorial(master.novo, master.novo.pin))}">📋 Copiar tutorial para o anfitrião</button><button class="btn ghost small" data-dismiss>Fechar</button></div></div>` : "";
 
   const criar = abertas.length < 2 ? `<div class="card"><div class="label">Nova sala (vale 24 horas)</div><form id="newRoom" autocomplete="off">
         <div class="field"><input id="r-nome" type="text" maxlength="60" required placeholder="Nome da festa (ex.: Aniversário da Débora)"></div>
@@ -415,7 +449,7 @@ function viewMaster(){
 
   const guia = `<details class="card guide" open><summary><b>Como usar</b></summary>
       <ol>
-        <li><b>Crie a sala</b> com o nome da festa. O site dá um código de 4 letras e o PIN do anfitrião, que vale <b>24 horas</b>. O PIN só aparece uma vez: use "Copiar tudo para mandar".</li>
+        <li><b>Crie a sala</b> com o nome da festa. O site dá um código de 4 letras e o PIN do anfitrião, que vale <b>24 horas</b>. O PIN só aparece uma vez: toque em <b>📋 Copiar tutorial para o anfitrião</b> e mande pelo WhatsApp (já vai link, PIN e passo a passo).</li>
         <li><b>Ligue a TV:</b> abra o app Mazzukokê na TV. Ele mostra um número grande de 6 dígitos. Digite esse número aqui, no cartão da sala, em <b>📺 Conectar TV</b> (o anfitrião também pode fazer isso no painel dele). Pronto: a TV entra na sala e lembra dela. No computador é mais fácil: o botão <b>📺 TV</b> já abre a tela da sala.</li>
         <li><b>Convidados</b> escaneiam o QR code que aparece na TV. Sem o QR (ou o código) ninguém entra na fila. Cada celular pode ter no máximo <b>2 músicas</b> esperando.</li>
         <li><b>Na TV</b>, cada pessoa é chamada com 30 s de contagem. Controle: <b>OK</b> começa agora · <b>←</b> espera · <b>→</b> pula (duas vezes no meio da música). A pessoa também pode tocar em "Tô pronta" ou "Espera aí" no celular.</li>
@@ -425,13 +459,16 @@ function viewMaster(){
       <div class="row" style="flex-wrap:wrap;margin-top:4px"><a class="btn ghost small" href="/mazzukoke.apk">⬇ Baixar o app da TV (APK)</a></div>
       <p style="margin:10px 0 0;color:var(--mute);font-size:13px">O app instala pelo Downloader no Fire TV/Android TV com o endereço mazzukaraoke.vercel.app/mazzukoke.apk.</p></details>`;
 
+  const modelo = `<details class="card"><summary><b>Tutorial do anfitrião</b> (o que você manda)</summary>
+      <p style="margin:10px 0 8px;color:var(--mute);font-size:14px">É este texto, com o nome, o link e o PIN de cada sala. Copie pelo botão 📋 da sala (o PIN só vai junto logo depois de criar a sala ou gerar um PIN novo).</p>
+      <pre class="tut">${esc(tutorial({ nome:"Nome da festa", codigo:"ABCD", expires_at:new Date(Date.now()+864e5).toISOString() }, "1234"))}</pre></details>`;
   const cfg = `<details class="card"><summary>Configurações</summary><div style="margin-top:14px">
       <form id="masterPin"><div class="field"><label for="mnewpin">Trocar o PIN da dona</label><input id="mnewpin" type="password" minlength="4" maxlength="32" placeholder="Novo PIN (mín. 4)"></div><button class="btn ghost small" type="submit">Salvar PIN</button></form><hr>
       <button class="btn ghost small" id="mlogout">Sair</button></div></details>`;
 
   return `<div class="wrap wide">${brand("Painel da dona")}
     <div class="mpanel">
-      <div class="mleft">${criar}${guia}${cfg}</div>
+      <div class="mleft">${criar}${guia}${modelo}${cfg}</div>
       <div class="mright">
         ${novo}
         <div class="card"><div class="label" style="display:flex;justify-content:space-between"><span>Salas abertas (${abertas.length} de 2)</span></div>
@@ -550,7 +587,7 @@ function render(){
   const y = window.scrollY;
   if (!state.loaded) { $app.innerHTML = `<div class="wrap">${brand("Carregando…")}</div>`; return; }
   const r = route();
-  $app.innerHTML = !CODE ? (r==="dona" ? (getMaster()?viewMaster():viewMasterLogin()) : viewNoRoom())
+  $app.innerHTML = !CODE ? (r==="dona" ? (getMaster()?viewMaster():viewMasterLogin()) : r==="entrar" ? viewOrg() : viewNoRoom())
     : state.gone ? viewGone()
     : r==="painel" ? (getPin()?viewPanel():viewLogin()) : viewGuest();
   for (const k in keepVals){ const el=document.getElementById(k); if (el) el.value = keepVals[k]; }
@@ -573,6 +610,19 @@ $app.addEventListener("submit", async e=>{
     const { data, error } = await sb.rpc("karaoke_admin",{ p_codigo:c, p_pin:getMaster(), p_action:"pair_tv", p_id:null, p_arg:v });
     if (error || data?.error){ toast(data?.error || "Erro de conexão."); return; }
     e.target.reset(); toast("TV conectada na sala " + c + " 📺"); return;
+  }
+  if (id==="orgLogin"){
+    const c = document.getElementById("o-code").value.trim().toUpperCase(), pin = document.getElementById("o-pin").value, err = document.getElementById("oErr");
+    if (!c){
+      const { data, error } = await sb.rpc("karaoke_master",{ p_pin:pin, p_action:"listar", p_arg:null });
+      if (error || data?.error){ err.textContent = data?.error || "Erro de conexão."; return; }
+      setMaster(pin); master.salas = data.salas; location.hash = "#/dona"; return;
+    }
+    if (!/^[A-Z0-9]{4}$/.test(c)){ err.textContent = "O código da sala tem 4 letras."; return; }
+    const { data, error } = await sb.rpc("karaoke_admin_login",{ p_codigo:c, p_pin:pin });
+    if (error || data?.error){ err.textContent = data?.error || "Erro de conexão."; return; }
+    try { localStorage.setItem("mazzukoke_pin_" + c, pin); } catch {}
+    location.href = "/" + c + "#/painel"; return;
   }
   if (id==="goRoom"){ const c=document.getElementById("go-code").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(c)) location.href="/"+c; else toast("O código tem 4 letras"); return; }
   if (id==="joinForm"){
@@ -608,7 +658,7 @@ $app.addEventListener("submit", async e=>{
   if (id==="newRoom"){
     const nome=document.getElementById("r-nome").value, pin=document.getElementById("r-pin").value;
     const r = await masterCall("criar", { nome, pin });
-    if (r){ master.novo = { codigo:r.codigo, pin:r.pin, nome }; e.target.reset(); render(); }
+    if (r){ master.novo = { codigo:r.codigo, pin:r.pin, nome, expires_at:new Date(Date.now()+864e5).toISOString() }; e.target.reset(); render(); }
   }
   if (id==="masterPin"){ const np=document.getElementById("mnewpin").value; if (await masterCall("trocar_pin", { pin:np })) { setMaster(np); toast("PIN da dona trocado"); e.target.reset(); } }
 });
@@ -622,7 +672,7 @@ $app.addEventListener("click", async e=>{
   if (b.dataset.m){
     if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
     const r = await masterCall(b.dataset.m, { codigo:b.dataset.c });
-    if (r && b.dataset.m==="novo_pin_sala") alert("Novo PIN do anfitrião da sala " + b.dataset.c + ": " + r.pin);
+    if (r && b.dataset.m==="novo_pin_sala"){ const x = (r.salas||[]).find(y=>y.codigo===b.dataset.c) || { codigo:b.dataset.c, nome:b.dataset.c }; master.novo = { ...x, pin:r.pin, novoPin:true }; render(); window.scrollTo({top:0,behavior:"smooth"}); }
     return;
   }
   if (b.dataset.search !== undefined){
