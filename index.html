@@ -391,6 +391,7 @@ function viewMaster(){
           <a class="btn small" href="${base}${esc(x.codigo)}#/painel">🎛 Painel da sala</a>
           <a class="btn ghost small" href="${base}${esc(x.codigo)}/tv" target="_blank">📺 TV</a>
           <button class="btn ghost small" data-copy="${base}${esc(x.codigo)}">🔗 Link da fila</button></div>
+        <form class="row tvpair" data-c="${esc(x.codigo)}" style="margin-top:10px"><input type="text" inputmode="numeric" maxlength="7" placeholder="Número da TV (6 dígitos)" style="text-align:center;letter-spacing:.15em"><button class="btn small" style="flex:none;width:auto" type="submit">📺 Conectar TV</button></form>
         <div class="row" style="margin-top:8px;flex-wrap:wrap">
           <button class="btn ghost small" data-m="renovar" data-c="${esc(x.codigo)}">+24 h</button>
           <button class="btn ghost small" data-m="novo_pin_sala" data-c="${esc(x.codigo)}">Novo PIN do anfitrião</button>
@@ -415,7 +416,7 @@ function viewMaster(){
   const guia = `<details class="card guide" open><summary><b>Como usar</b></summary>
       <ol>
         <li><b>Crie a sala</b> com o nome da festa. O site dá um código de 4 letras e o PIN do anfitrião, que vale <b>24 horas</b>. O PIN só aparece uma vez: use "Copiar tudo para mandar".</li>
-        <li><b>Ligue a TV:</b> abra o app Mazzukokê (ou o botão 📺 TV no computador). O app mostra um número de 6 dígitos: no <b>Painel da sala</b>, em <b>Conectar a TV</b>, digite esse número. A TV entra na sala sozinha e lembra dela.</li>
+        <li><b>Ligue a TV:</b> abra o app Mazzukokê na TV. Ele mostra um número grande de 6 dígitos. Digite esse número aqui, no cartão da sala, em <b>📺 Conectar TV</b> (o anfitrião também pode fazer isso no painel dele). Pronto: a TV entra na sala e lembra dela. No computador é mais fácil: o botão <b>📺 TV</b> já abre a tela da sala.</li>
         <li><b>Convidados</b> escaneiam o QR code que aparece na TV. Sem o QR (ou o código) ninguém entra na fila. Cada celular pode ter no máximo <b>2 músicas</b> esperando.</li>
         <li><b>Na TV</b>, cada pessoa é chamada com 30 s de contagem. Controle: <b>OK</b> começa agora · <b>←</b> espera · <b>→</b> pula (duas vezes no meio da música). A pessoa também pode tocar em "Tô pronta" ou "Espera aí" no celular.</li>
         <li><b>Vídeos:</b> a busca do celular só deixa escolher vídeos que tocam fora do YouTube. Se um falhar na TV, a pessoa volta em 2º lugar e escolhe outro.</li>
@@ -567,6 +568,12 @@ $app.addEventListener("keydown", e=>{
 $app.addEventListener("input", e=>{ if (e.target.id==="f-song" || e.target.id==="a-song"){ const q=document.getElementById(e.target.id[0]+"-q"); if (q && (!q.value || q.dataset.auto)) { q.value=e.target.value; q.dataset.auto="1"; search.q=e.target.value; } } if (/-q$/.test(e.target.id||"")) { delete e.target.dataset.auto; search.q=e.target.value; } });
 $app.addEventListener("submit", async e=>{
   e.preventDefault(); const id = e.target.id;
+  if (e.target.classList.contains("tvpair")){
+    const v = e.target.querySelector("input").value.replace(/\D/g,""), c = e.target.dataset.c;
+    const { data, error } = await sb.rpc("karaoke_admin",{ p_codigo:c, p_pin:getMaster(), p_action:"pair_tv", p_id:null, p_arg:v });
+    if (error || data?.error){ toast(data?.error || "Erro de conexão."); return; }
+    e.target.reset(); toast("TV conectada na sala " + c + " 📺"); return;
+  }
   if (id==="goRoom"){ const c=document.getElementById("go-code").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(c)) location.href="/"+c; else toast("O código tem 4 letras"); return; }
   if (id==="joinForm"){
     if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
