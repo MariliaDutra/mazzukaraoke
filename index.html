@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 <style>
   :root{--bg:#120914;--panel:#1d1022;--panel2:#28172f;--line:#3A2244;--ink:#FFF6FB;--mute:#B9A6C4;
     --pink:#FF2E93;--pink2:#ff79b8;--gold:#FFC94A;--green:#3ee08f;--red:#ff5a5a;--r:18px}
@@ -70,6 +71,46 @@
   .iconbtn:disabled{opacity:.35} .iconbtn.del{color:var(--red)}
   .tag{font-size:11px;padding:3px 8px;border-radius:99px;background:var(--panel2);color:var(--mute);white-space:nowrap}
   .tag.warn{background:rgba(255,90,90,.15);color:#ffb0b0}
+  /* painel: palco à esquerda, fila em cartões à direita (telas grandes) */
+  .wrap.wide{max-width:1320px}
+  .panel{display:grid;gap:14px;grid-template-areas:"palco" "fila" "extras"}
+  .palco{grid-area:palco}.fila{grid-area:fila;margin:0}.extras{grid-area:extras}
+  .palco .card:last-child,.extras .card:last-child{margin-bottom:0}
+  @media (min-width:900px){
+    .panel{grid-template-columns:minmax(320px,400px) minmax(0,1fr);grid-template-areas:"palco fila" "extras fila";align-items:start}
+    .fila{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto}
+  }
+  .callcard{text-align:left;background:linear-gradient(135deg,rgba(255,201,74,.2),rgba(255,46,147,.16));border-color:var(--gold)}
+  .callcard .who,.now .who{font-size:28px;line-height:1.15}
+  .callcard .song{color:var(--pink2);font-weight:600;margin-top:4px}
+  .qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+  .qcard{background:var(--panel2);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:grab;display:flex;flex-direction:column;user-select:none}
+  .qcard:active{cursor:grabbing}
+  .qghost{opacity:.35;border:1px dashed var(--pink)}
+  .qthumb{position:relative;aspect-ratio:16/9;background:#000}
+  .qthumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+  .nothumb{width:100%;height:100%;display:grid;place-items:center;color:#ffb0b0;font-size:13px;background:rgba(255,90,90,.1)}
+  .qnum{position:absolute;top:8px;left:8px;min-width:30px;height:30px;padding:0 6px;border-radius:9px;background:rgba(18,9,20,.85);display:grid;place-items:center;font-weight:800}
+  .qcard:first-child .qnum{background:var(--gold);color:#1b1300}
+  .qbody{padding:10px 12px 4px;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .qbody b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px}
+  .qbody span{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qbody .tag{align-self:flex-start;margin-top:4px}
+  .tag.ok{background:rgba(62,224,143,.14);color:#9ff0c4}
+  .qact{display:flex;gap:6px;padding:8px 12px 12px;flex-wrap:wrap;margin-top:auto}
+  .qact .iconbtn{width:34px;height:34px}
+  .qedit{padding:0 12px 12px;cursor:default;user-select:text}
+  .qgrid{grid-template-columns:repeat(auto-fill,minmax(225px,1fr))}
+  .qact{gap:5px}.qact .iconbtn{width:32px;height:32px;font-size:14px}
+  .callcard .btn,.now .btn{white-space:nowrap;padding:12px 10px;font-size:15px}
+  @media (max-width:899px){
+    .qgrid{grid-template-columns:1fr;gap:8px}
+    .qcard{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-areas:"t b" "a a" "e e"}
+    .qthumb{grid-area:t;aspect-ratio:16/9;margin:10px 0 0 10px;border-radius:8px;overflow:hidden}
+    .qbody{grid-area:b;padding:10px 12px 0}.qact{grid-area:a;padding:8px 10px 10px}.qedit{grid-area:e}
+    .qnum{top:4px;left:4px;min-width:24px;height:24px;font-size:13px;border-radius:7px}
+    .nothumb{font-size:11px}
+  }
   .switch{display:flex;align-items:center;justify-content:space-between;gap:12px}
   .toggle{width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;border:0;flex:none}
   .toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
@@ -283,50 +324,93 @@ function viewLogin(){
 let editVideo = null; // id do item com busca de vídeo aberta no painel
 function viewPanel(){
   const w = waiting(), s = singing(), c = called(), f = finished().slice(0,20);
-  const top = c ? `<div class="row" style="margin-bottom:8px"><button class="btn green" data-a="start">▶️ Começar agora</button>${c.hold?"":`<button class="btn gold" data-a="hold">✋ Esperar</button>`}</div>
-      <div class="row" style="margin-bottom:14px"><button class="btn ghost" data-a="next">⏭ Pular ${esc(c.name)}</button></div>`
-    : `<div class="row" style="margin-bottom:14px"><button class="btn" data-a="next">${s?"⏭ Terminar e chamar próximo":"📣 Chamar primeiro da fila"}</button></div>`;
-  const vidTag = x => x.video_id ? `<span class="tag">🎬</span>` : `<span class="tag warn">sem vídeo</span>`;
-  return `<div class="wrap">${brand("Painel do anfitrião")}
-    ${nowCard()}${top}
-    <div class="card"><div class="label">Fila (${w.length})</div>
-      ${w.length?`<ul class="list">${w.map((x,i)=>`<li class="item" style="flex-wrap:wrap"><div class="num">${i+1}</div>
-        <div class="meta"><b>${esc(x.name)}</b><span>${songLine(x)}</span></div>${vidTag(x)}
-        <div class="actions" style="width:100%">
-          <button class="iconbtn" title="Subir" data-a="up" data-id="${x.id}" ${i===0?"disabled":""}>↑</button>
-          <button class="iconbtn" title="Descer" data-a="down" data-id="${x.id}" ${i===w.length-1?"disabled":""}>↓</button>
-          <button class="iconbtn" title="Vídeo" data-ev="${x.id}">🎬</button>
-          <button class="iconbtn" title="Chamar agora" data-a="call" data-id="${x.id}">📣</button>
-          <button class="iconbtn del" title="Remover" data-a="delete" data-id="${x.id}" data-confirm="Remover ${esc(x.name)} da fila?">✕</button>
-        </div>
-        ${editVideo===x.id?`<div style="width:100%;margin-top:8px">${searchBlock("e")}<div class="row" style="margin-top:8px"><button class="btn small" data-savevid="${x.id}">Salvar vídeo</button><button class="btn ghost small" data-ev="">Fechar</button></div></div>`:""}
-        </li>`).join("")}</ul>`:`<div class="empty">Fila vazia</div>`}</div>
+  const vidTag = x => x.video_id ? `<span class="tag ok">✓ vídeo</span>` : `<span class="tag warn">sem vídeo</span>`;
+  const thumb = x => x.video_id ? `<img src="https://i.ytimg.com/vi/${esc(x.video_id)}/mqdefault.jpg" alt="" loading="lazy">` : `<div class="nothumb">sem vídeo</div>`;
 
-    <div class="card"><div class="label">Adicionar alguém (sem celular)</div><form id="addForm" autocomplete="off">
+  // ---- palco (coluna da esquerda) ----
+  const singCard = s
+    ? `<div class="card now"><div class="label"><span class="live">Cantando agora</span></div><div class="who disp">${esc(s.name)}</div><div class="song">${songLine(s)}</div>
+        <div class="row" style="margin-top:12px"><button class="btn ghost" data-a="next">⏭ Terminar e chamar próximo</button></div></div>`
+    : (!c ? `<div class="card now"><div class="label">Cantando agora</div><div class="who disp" style="font-size:20px;color:var(--mute)">Ninguém no microfone</div>
+        <div class="row" style="margin-top:12px"><button class="btn" data-a="next" ${w.length?"":"disabled"}>📣 Chamar primeiro da fila</button></div></div>` : "");
+  const callCard = c
+    ? `<div class="card callcard"><div class="label" style="color:#ffe3a1">${c.hold?"Chamando · esperando a pessoa":`Chamando · <span data-count="${esc(c.called_at)}">30</span> s`}</div>
+        <div class="who disp">${esc(c.name)}</div><div class="song">${songLine(c)}</div>
+        ${(!c.video_id && c.video_bad)?`<div class="tag warn" style="display:inline-block;margin-top:8px">o vídeo não tocou · escolhendo outro</div>`:""}
+        <div class="row" style="margin-top:12px"><button class="btn green" data-a="start">▶ Começar</button>${c.hold?"":`<button class="btn gold" data-a="hold">✋ Esperar</button>`}<button class="btn ghost" data-a="next">⏭ Pular</button></div></div>`
+    : "";
+
+  const addCard = `<div class="card"><div class="label">Adicionar alguém (sem celular)</div><form id="addForm" autocomplete="off">
       <div class="field"><input id="a-name" type="text" maxlength="40" required placeholder="Nome"></div>
       <div class="field"><input id="a-song" type="text" maxlength="80" required placeholder="Música e artista"></div>
       ${editVideo==="new"?`<div class="field">${searchBlock("a")}</div>`:`<div class="field"><button type="button" class="btn ghost small" data-ev="new">🎬 Escolher vídeo</button></div>`}
-      <button class="btn ghost" type="submit">+ Adicionar ao fim da fila</button></form></div>
+      <button class="btn ghost" type="submit">+ Adicionar ao fim da fila</button></form></div>`;
 
-    <div class="card"><div class="switch"><div><b>Fila aberta</b><div style="color:var(--mute);font-size:14px">Desligue para parar de receber inscrições</div></div>
+  const roomCard = `<div class="card"><div class="switch"><div><b>Fila aberta</b><div style="color:var(--mute);font-size:14px">Desligue para parar de receber inscrições</div></div>
       <button class="toggle ${state.room.is_open?"on":""}" data-a="open" aria-label="Abrir ou fechar fila"></button></div><hr>
       <form id="msgForm"><div class="field"><label for="m-text">Aviso para todos (celular e TV)</label><input id="m-text" type="text" maxlength="140" value="${esc(state.room.message)}" placeholder="ex.: Intervalo de 10 min!"></div>
-      <button class="btn ghost small" type="submit">Salvar aviso</button></form></div>
+      <button class="btn ghost small" type="submit">Salvar aviso</button></form></div>`;
 
-    ${f.length?`<div class="card"><div class="label">Já cantaram</div><ul class="list">${f.map(x=>`<li class="item"><div class="meta"><b>${esc(x.name)}</b><span>${esc(x.song)}</span></div>
-      <span class="tag">${x.status==="done"?"cantou":"pulou"}</span><button class="iconbtn" title="Voltar para a fila" data-a="requeue" data-id="${x.id}">↺</button></li>`).join("")}</ul></div>`:""}
+  const doneCard = f.length ? `<details class="card"><summary>Já cantaram (${f.length})</summary><ul class="list" style="margin-top:8px">${f.map(x=>`<li class="item"><div class="meta"><b>${esc(x.name)}</b><span>${esc(x.song)}</span></div>
+      <span class="tag">${x.status==="done"?"cantou":"pulou"}</span><button class="iconbtn" title="Voltar para a fila" data-a="requeue" data-id="${x.id}">↺</button></li>`).join("")}</ul></details>` : "";
 
-    <details class="card"><summary>Configurações</summary><div style="margin-top:14px">
+  const cfgCard = `<details class="card"><summary>Configurações</summary><div style="margin-top:14px">
       <form id="pinForm"><div class="field"><label for="newpin">Trocar PIN</label><input id="newpin" type="password" minlength="4" maxlength="32" placeholder="Novo PIN (mín. 4)"></div><button class="btn ghost small" type="submit">Salvar PIN</button></form><hr>
       <div class="row"><button class="btn danger small" data-a="clear_done" data-confirm="Apagar o histórico de quem já cantou?">Limpar histórico</button>
       <button class="btn danger small" data-a="clear_all" data-confirm="Apagar TUDO (fila e histórico)? Use no fim da festa.">Zerar tudo</button></div><hr>
-      <button class="btn ghost small" id="logout">Sair do painel</button></div></details>
-    <div class="foot"><a href="#/">Ver a fila como convidado</a></div></div>`;
+      <button class="btn ghost small" id="logout">Sair do painel</button></div></details>`;
+
+  // ---- fila em cartões (coluna da direita) ----
+  const qCards = w.length ? `<div class="qgrid" id="qgrid">${w.map((x,i)=>`<div class="qcard" data-qid="${x.id}">
+      <div class="qthumb">${thumb(x)}<span class="qnum">${i+1}</span></div>
+      <div class="qbody"><b>${esc(x.name)}</b><span>${songLine(x)}</span>${vidTag(x)}</div>
+      <div class="qact">
+        <button class="iconbtn" title="Subir" data-a="up" data-id="${x.id}" ${i===0?"disabled":""}>↑</button>
+        <button class="iconbtn" title="Descer" data-a="down" data-id="${x.id}" ${i===w.length-1?"disabled":""}>↓</button>
+        <button class="iconbtn" title="Trocar vídeo" data-ev="${x.id}">🎬</button>
+        <button class="iconbtn" title="Chamar agora" data-a="call" data-id="${x.id}">📣</button>
+        <button class="iconbtn del" title="Remover" data-a="delete" data-id="${x.id}" data-confirm="Remover ${esc(x.name)} da fila?">✕</button>
+      </div>
+      ${editVideo===x.id?`<div class="qedit">${searchBlock("e")}<div class="row" style="margin-top:8px"><button class="btn small" data-savevid="${x.id}">Salvar vídeo</button><button class="btn ghost small" data-ev="">Fechar</button></div></div>`:""}
+    </div>`).join("")}</div>` : `<div class="empty" style="padding:40px 0">Fila vazia. Quem escanear o QR code da TV aparece aqui.</div>`;
+
+  return `<div class="wrap wide">${brand("Painel do anfitrião")}
+    <div class="panel">
+      <div class="palco">${callCard}${singCard}</div>
+      <div class="fila card"><div class="label" style="display:flex;justify-content:space-between;gap:8px"><span>Fila (${w.length})</span><span style="text-transform:none;letter-spacing:0;font-weight:400">arraste os cartões para mudar a ordem</span></div>${qCards}</div>
+      <div class="extras">${addCard}${roomCard}${doneCard}${cfgCard}<div class="foot"><a href="#/">Ver a fila como convidado</a> · <a href="/tv/" target="_blank">Abrir a TV</a></div></div>
+    </div></div>`;
+}
+
+// contagem dos 30 s no cartão "Chamando", sem redesenhar a tela
+setInterval(()=>{ document.querySelectorAll("[data-count]").forEach(el=>{ const left = Math.max(0, Math.ceil(30 - (Date.now() - new Date(el.dataset.count).getTime())/1000)); el.textContent = left; }); }, 500);
+
+// arrastar e soltar os cartões da fila
+let dragging = false, pendingRender = false, sortable = null;
+function initSortable(){
+  const g = document.getElementById("qgrid");
+  if (!g || !window.Sortable || g.dataset.sortable) return;
+  g.dataset.sortable = "1";
+  sortable = Sortable.create(g, { animation:150, delay:120, delayOnTouchOnly:true, filter:"button,input,a,.qedit", preventOnFilter:false, ghostClass:"qghost",
+    onStart:()=>{ dragging = true; },
+    onEnd: async ev=>{
+      const ids = [...g.querySelectorAll(".qcard")].map(el=>el.dataset.qid);
+      const id = ev.item.dataset.qid, i = ids.indexOf(id);
+      const pos = x => (state.queue.find(q=>q.id===x)||{}).position;
+      const prev = i>0 ? pos(ids[i-1]) : null, next = i<ids.length-1 ? pos(ids[i+1]) : null;
+      dragging = false;
+      if (ev.oldIndex === ev.newIndex){ if (pendingRender){ pendingRender=false; render(); } return; }
+      const np = prev!=null && next!=null ? (prev+next)/2 : prev!=null ? prev+1 : next!=null ? next-1 : Date.now()/1000;
+      const q = state.queue.find(x=>x.id===id); if (q) q.position = np;   // mostra já na ordem nova
+      render();
+      await admin("setpos", id, String(np));
+    } });
 }
 
 /* ---------- render ---------- */
 const route = () => location.hash.replace(/^#\/?/,"");
 function render(){
+  if (dragging){ pendingRender = true; return; }
   const n=document.getElementById("f-name"), so=document.getElementById("f-song");
   if (n) draft = { name:n.value, song:so.value };
   const act = document.activeElement, aid = act && act.id, caret = act && act.selectionStart;
@@ -338,6 +422,7 @@ function render(){
   for (const k in keepVals){ const el=document.getElementById(k); if (el) el.value = keepVals[k]; }
   if (aid){ const el=document.getElementById(aid); if (el){ el.focus({preventScroll:true}); try{ el.setSelectionRange(caret,caret);}catch{} } }
   window.scrollTo(0,y);
+  if (r==="painel") initSortable();
 }
 window.addEventListener("hashchange", ()=>{ search.results=null; search.pick=null; editVideo=null; render(); window.scrollTo(0,0); });
 
