@@ -371,7 +371,14 @@ function viewGone(){
 function tutorial(x, pin){
   const base = location.origin + "/";
   const ate = x.expires_at ? new Date(x.expires_at).toLocaleString("pt-BR",{ weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "24 h";
-  return `🎤 Mazzukokê · ${x.nome}
+  return `Mazzukokê · ${x.nome}
+Painel: ${base}${x.codigo}#/painel
+PIN: ${pin || "(o que te passei)"}
+TV: ${base}${x.codigo}/tv
+
+─────────────
+
+🎤 Mazzukokê · ${x.nome}
 Você é o anfitrião da festa! Tudo vale até ${ate}.
 
 🔑 Seus dados
