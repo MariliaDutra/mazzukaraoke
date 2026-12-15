@@ -469,8 +469,8 @@ function viewMaster(){
         <li><b>Vídeos:</b> a busca do celular só deixa escolher vídeos que tocam fora do YouTube. Se um falhar na TV, a pessoa volta em 2º lugar e escolhe outro.</li>
         <li><b>No fim:</b> toque em <b>Encerrar</b>, ou deixe fechar sozinha em 24 h. Precisa de mais tempo? <b>+24 h</b>. O máximo são 2 salas abertas.</li>
       </ol>
-      <div class="row" style="flex-wrap:wrap;margin-top:4px"><a class="btn ghost small" href="/mazzukoke.apk">⬇ Baixar o app da TV (APK)</a></div>
-      <p style="margin:10px 0 0;color:var(--mute);font-size:13px">O app instala pelo Downloader no Fire TV/Android TV com o endereço mazzukaraoke.vercel.app/mazzukoke.apk.</p></details>`;
+      <div class="row" style="flex-wrap:wrap;margin-top:4px"><a class="btn ghost small" href="/mazzukoke.apk">⬇ App da TV</a><a class="btn ghost small" href="/mazzukoke-org.apk">⬇ App do organizador (celular/tablet)</a></div>
+      <p style="margin:10px 0 0;color:var(--mute);font-size:13px">App da TV: no Fire TV/Android TV, pelo Downloader, endereço mazzukaraoke.vercel.app/mazzukoke.apk. App do organizador (painel da dona e do anfitrião): no tablet ou celular Android, abra mazzukaraoke.vercel.app/mazzukoke-org.apk no navegador e instale.</p></details>`;
 
   const modelo = `<details class="card"><summary><b>Tutorial do anfitrião</b> (o que você manda)</summary>
       <p style="margin:10px 0 8px;color:var(--mute);font-size:14px">É este texto, já com o nome, o código, o PIN e os links de cada sala. Copie pelo botão <b>📋 Copiar tutorial</b> no cartão da sala e mande pelo WhatsApp.</p>
@@ -558,7 +558,7 @@ function viewPanel(){
     <div class="panel">
       <div class="palco">${callCard}${singCard}</div>
       <div class="fila card"><div class="label" style="display:flex;justify-content:space-between;gap:8px"><span>Fila (${w.length})</span><span style="text-transform:none;letter-spacing:0;font-weight:400">arraste os cartões para mudar a ordem</span></div>${qCards}</div>
-      <div class="extras">${addCard}${tvCard}${roomCard}${doneCard}${cfgCard}<div class="foot"><a href="#/">Ver a fila como convidado</a> · <a href="/tv/" target="_blank">Abrir a TV</a></div></div>
+      <div class="extras">${addCard}${tvCard}${roomCard}${doneCard}${cfgCard}<div class="foot">${getMaster()?`<a href="/#/dona">← Painel da dona</a> · `:""}<a href="#/">Ver a fila como convidado</a> · <a href="/${esc(CODE)}/tv" target="_blank">Abrir a TV</a></div></div>
     </div></div>`;
 }
 
@@ -634,7 +634,7 @@ $app.addEventListener("submit", async e=>{
     if (!/^[A-Z0-9]{4}$/.test(c)){ err.textContent = "O código da sala tem 4 letras."; return; }
     const { data, error } = await sb.rpc("karaoke_admin_login",{ p_codigo:c, p_pin:pin });
     if (error || data?.error){ err.textContent = data?.error || "Erro de conexão."; return; }
-    try { localStorage.setItem("mazzukoke_pin_" + c, pin); } catch {}
+    try { localStorage.setItem("mazzukoke_pin_" + c, pin); localStorage.setItem("mazzukoke_last_sala", c); } catch {}
     location.href = "/" + c + "#/painel"; return;
   }
   if (id==="goRoom"){ const c=document.getElementById("go-code").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(c)) location.href="/"+c; else toast("O código tem 4 letras"); return; }
@@ -653,7 +653,7 @@ $app.addEventListener("submit", async e=>{
     const pin=document.getElementById("pin").value;
     const { data, error } = await sb.rpc("karaoke_admin_login",{ p_codigo:CODE, p_pin:pin });
     if (error || data?.error){ document.getElementById("loginErr").textContent = data?.error || "Erro de conexão."; return; }
-    setPin(pin); render();
+    setPin(pin); try { localStorage.setItem("mazzukoke_last_sala", CODE); } catch {} render();
   }
   if (id==="addForm"){
     if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
@@ -680,6 +680,7 @@ $app.addEventListener("click", async e=>{
   const b = e.target.closest("button"); if (!b) return;
   if (b.id==="logout"){ setPin(""); location.hash="#/"; return; }
   if (b.id==="mlogout"){ setMaster(""); master.salas=null; render(); return; }
+  if (b.dataset.copy && window.MzApp && MzApp.copy){ MzApp.copy(b.dataset.copy); toast("Copiado"); return; }
   if (b.dataset.copy){ try { await navigator.clipboard.writeText(b.dataset.copy.replace(/\\n/g,"\n")); toast("Copiado"); } catch { toast(b.dataset.copy); } return; }
   if (b.dataset.dismiss !== undefined){ master.novo=null; render(); return; }
   if (b.dataset.m){
@@ -723,6 +724,13 @@ $app.addEventListener("click", async e=>{
 });
 
 try { draft.name = localStorage.getItem("mazzukoke_name") || ""; } catch {}
+// app do organizador: abre no painel da dona, ou no painel da última sala em que o anfitrião entrou
+if (!CODE && (/[?&]org=1/.test(location.search) || /MazzukokeOrg/.test(navigator.userAgent)) && !location.hash.replace(/^#\/?/,"")){
+  let last = ""; try { last = localStorage.getItem("mazzukoke_last_sala") || ""; } catch {}
+  if (getMaster()) history.replaceState(null, "", "/#/dona");
+  else if (last && (()=>{ try { return localStorage.getItem("mazzukoke_pin_" + last); } catch { return ""; } })()) location.replace("/" + last + "#/painel");
+  else history.replaceState(null, "", "/#/entrar");
+}
 render(); loadAll();
 </script>
 </body>

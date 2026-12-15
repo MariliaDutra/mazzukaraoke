@@ -20,3 +20,7 @@ A pessoa chamada também pode tocar em "Tô pronta" ou "Espera aí" no celular. 
 - `app-android/`: app da TV; `sh app-android/build.sh` gera o `mazzukoke.apk`.
 
 Dados: Supabase, projeto mazzuka-jamboree, gaveta (schema) `mazzukoke`: tabelas `salas`, `fila`, `tokens`, `tvs` e `segredos` (PIN da dona). As páginas usam as funções `public.karaoke_*` (a gaveta não fica aberta na API); o tempo real escuta `mazzukoke.fila` e `mazzukoke.sala`.
+
+## App do organizador
+
+- `mazzukoke-org.apk` (pacote br.mazzuka.koke.org, nome "Mazzukokê Org"): para celular e tablet Android. Abre `/?org=1`, que leva ao painel da dona (se já entrou) ou ao painel da última sala do anfitrião, ou à tela "Entrar como organizador". Copiar usa a área de transferência do Android; links de fora (YouTube, WhatsApp) abrem no app certo. Código em `app-org/`; `sh app-org/build.sh` monta.
