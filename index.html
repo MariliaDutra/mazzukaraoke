@@ -233,13 +233,13 @@ async function doSearch(q){
   search.busy = false; render();
 }
 function searchBlock(prefix){
-  const pick = search.pick;
+  const own = search.owner === prefix;          // cada formulário mostra só a sua busca
+  const pick = own ? search.pick : null;
   if (pick) return `<div class="picked" ${pick.testing?'style="border-color:var(--gold);background:rgba(255,201,74,.08)"':""}><img src="https://i.ytimg.com/vi/${esc(pick.id)}/mqdefault.jpg" alt=""><div class="meta"><b style="white-space:normal;font-size:14px">${esc(pick.t||"Vídeo escolhido")}</b><span>${pick.testing?"Testando se toca na TV…":"Toca na TV ✓"}</span></div>
     <button type="button" class="iconbtn" data-unpick title="Trocar">✕</button></div>`;
-  let html = `<div class="label" style="margin:4px 0 6px">${ytIcon.replace('<svg','<svg style="width:16px;height:16px;vertical-align:-3px;margin-right:6px"')}Vídeo de karaokê</div>
-    <div class="row"><input type="search" id="${prefix}-q" value="${esc(search.q)}" placeholder="Música e artista (ex.: Evidências)" enterkeyhint="search">
-    <button type="button" class="btn small" style="flex:none" data-search="${prefix}">Buscar</button></div>`;
-  if (search.busy) html += `<div class="empty">Buscando…</div>`;
+  let html = `<button type="button" class="btn ytbtn" style="background:#ff0033" data-search="${prefix}">${ytIcon} Buscar o vídeo no YouTube</button>`;
+  if (!own) return html + `<div style="color:var(--mute);font-size:13px;margin-top:6px">Busca pelo nome da música que você escreveu acima.</div>`;
+  if (search.busy) html += `<div class="empty">Buscando “${esc(search.q)}”…</div>`;
   if (search.results && search.results.length){ const ok = search.results.filter(v=>v.st==="ok").length, t = search.results.filter(v=>v.st==="testing").length;
     html += `<div style="color:var(--mute);font-size:13px;margin-top:10px">${ok} de ${search.results.length} tocam na TV${t?` · testando ${t}…`:""} · ▶ abre no YouTube</div>`; }
   if (search.results) html += search.results.map(v=>`<div class="row" style="gap:6px;align-items:stretch"><button type="button" class="yt ${v.st==="bad"?"off":v.st==="testing"?"":"sel-ok"}" data-pick="${esc(v.id)}" data-title="${esc(v.t)}" ${v.st!=="ok"?"disabled":""} ${v.st==="testing"?'style="opacity:.7"':""}>
@@ -247,7 +247,9 @@ function searchBlock(prefix){
       <span style="font-size:12px;${v.st==="ok"?"color:var(--green)":v.st==="bad"?"color:#ffb0b0":""}">${v.st==="ok"?"✓ toca na TV":v.st==="bad"?"✕ não toca fora do YouTube":"testando…"}</span></div></button>
       <a class="iconbtn" style="flex:none;width:44px;height:auto;margin-top:8px;text-decoration:none" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener" title="Testar no YouTube">▶</a></div>`).join("");
   if (search.err) html += `<div class="err">${esc(search.err)}</div>`;
-  html += `<details style="margin-top:10px"><summary>Já tenho o link</summary><div class="row" style="margin-top:8px"><input type="text" id="${prefix}-link" placeholder="Cole o link do YouTube"><button type="button" class="btn ghost small" data-link="${prefix}">Usar</button></div></details>`;
+  html += `<details style="margin-top:10px"><summary>Buscar com outras palavras ou colar o link</summary>
+    <div class="row" style="margin-top:8px"><input type="search" id="${prefix}-q" value="${esc(search.q)}" placeholder="ex.: Evidências Chitãozinho" enterkeyhint="search"><button type="button" class="btn ghost small" style="flex:none" data-search="${prefix}" data-custom="1">Buscar</button></div>
+    <div class="row" style="margin-top:8px"><input type="text" id="${prefix}-link" placeholder="Cole o link do YouTube"><button type="button" class="btn ghost small" style="flex:none" data-link="${prefix}">Usar</button></div></details>`;
   return html;
 }
 
@@ -520,7 +522,7 @@ function viewPanel(){
   const addCard = `<div class="card"><div class="label">Adicionar alguém (sem celular)</div><form id="addForm" autocomplete="off">
       <div class="field"><input id="a-name" type="text" maxlength="40" required placeholder="Nome"></div>
       <div class="field"><input id="a-song" type="text" maxlength="80" required placeholder="Música e artista"></div>
-      ${editVideo==="new"?`<div class="field">${searchBlock("a")}</div>`:`<div class="field"><button type="button" class="btn ghost small" data-ev="new">🎬 Escolher vídeo</button></div>`}
+      <div class="field">${searchBlock("a")}</div>
       <button class="btn ghost" type="submit">+ Adicionar ao fim da fila</button></form></div>`;
 
   const roomCard = `<div class="card"><div class="switch"><div><b>Fila aberta</b><div style="color:var(--mute);font-size:14px">Desligue para parar de receber inscrições</div></div>
@@ -612,7 +614,7 @@ window.addEventListener("hashchange", ()=>{ search.results=null; search.pick=nul
 
 /* ---------- eventos ---------- */
 $app.addEventListener("keydown", e=>{
-  if (e.key==="Enter" && e.target.id && /-q$/.test(e.target.id)){ e.preventDefault(); document.querySelector(`[data-search="${e.target.id[0]}"]`)?.click(); }
+  if (e.key==="Enter" && e.target.id && /-q$/.test(e.target.id)){ e.preventDefault(); document.querySelector(`[data-search="${e.target.id[0]}"][data-custom]`)?.click(); }
 });
 // o campo de busca começa com o nome da música
 $app.addEventListener("input", e=>{ if (e.target.id==="f-song" || e.target.id==="a-song"){ const q=document.getElementById(e.target.id[0]+"-q"); if (q && (!q.value || q.dataset.auto)) { q.value=e.target.value; q.dataset.auto="1"; search.q=e.target.value; } } if (/-q$/.test(e.target.id||"")) { delete e.target.dataset.auto; search.q=e.target.value; } });
@@ -640,6 +642,7 @@ $app.addEventListener("submit", async e=>{
   if (id==="goRoom"){ const c=document.getElementById("go-code").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(c)) location.href="/"+c; else toast("O código tem 4 letras"); return; }
   if (id==="joinForm"){
     if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
+    if (!search.pick || search.owner!=="f"){ document.getElementById("joinErr").textContent = "Escolha o vídeo do karaokê: toque em “Buscar o vídeo no YouTube”."; return; }
     const b=e.target.querySelector("button[type=submit]"); b.disabled=true;
     const name=document.getElementById("f-name").value.trim(), song=document.getElementById("f-song").value.trim();
     try { localStorage.setItem("mazzukoke_name", name); } catch {}
@@ -657,6 +660,7 @@ $app.addEventListener("submit", async e=>{
   }
   if (id==="addForm"){
     if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; }
+    if (!search.pick || search.owner!=="a"){ toast("Escolha o vídeo: toque em “Buscar o vídeo no YouTube”"); return; }
     const arg = JSON.stringify({ name:document.getElementById("a-name").value, song:document.getElementById("a-song").value, artist:"", video:search.pick?.id ?? null, video_title:search.pick?.t ?? null });
     if (await admin("add", null, arg)) { e.target.reset(); search.pick=null; search.results=null; editVideo=null; toast("Adicionado"); }
   }
@@ -690,7 +694,8 @@ $app.addEventListener("click", async e=>{
     return;
   }
   if (b.dataset.search !== undefined){
-    const typed = document.getElementById(b.dataset.search+"-q")?.value || "";
+    const typed = b.dataset.custom ? (document.getElementById(b.dataset.search+"-q")?.value || "") : "";
+    search.owner = b.dataset.search; search.pick = null;
     const q = typed.trim() || (b.dataset.search==="f" ? document.getElementById("f-song")?.value
             : b.dataset.search==="a" ? document.getElementById("a-song")?.value
             : b.dataset.search==="m" ? (state.queue.find(x=>x.id===(editMine||Object.keys(mine()).find(k=>state.queue.some(q=>q.id===k))))||{}).song
@@ -700,7 +705,7 @@ $app.addEventListener("click", async e=>{
   }
   if (b.dataset.pick){ search.err=""; pickVideo(b.dataset.pick, b.dataset.title); return; }
   if (b.dataset.unpick !== undefined){ search.pick=null; render(); return; }
-  if (b.dataset.link){ const v = ytId(document.getElementById(b.dataset.link+"-link").value); if (!v){ toast("Link do YouTube inválido"); return; } search.err=""; pickVideo(v, ""); return; }
+  if (b.dataset.link){ search.owner = b.dataset.link; const v = ytId(document.getElementById(b.dataset.link+"-link").value); if (!v){ toast("Link do YouTube inválido"); return; } search.err=""; pickVideo(v, ""); return; }
   if (b.dataset.ev !== undefined){ editVideo = b.dataset.ev || null; search.results=null; search.pick=null; render(); return; }
   if (b.dataset.savevid){ if (search.pick?.testing){ toast("Espera o teste do vídeo terminar"); return; } if (!search.pick){ toast("Escolha um vídeo"); return; } if (await admin("video", b.dataset.savevid, JSON.stringify({ video:search.pick.id, video_title:search.pick.t||null }))) { editVideo=null; search.pick=null; toast("Vídeo salvo"); } return; }
   if (b.dataset.myedit !== undefined){ editMine = b.dataset.myedit || null; search.results=null; search.pick=null; search.q = editMine ? ((state.queue.find(x=>x.id===editMine)||{}).song||"") : ""; render(); return; }
