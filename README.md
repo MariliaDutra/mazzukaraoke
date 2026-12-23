@@ -2,7 +2,7 @@
 
 Karaokê caseiro com fila pelo celular.
 
-- **Salas:** cada festa é uma sala com código de 4 letras (mazzukaraoke.vercel.app/K7QM), PIN de anfitrião próprio e validade de 24 h. No máximo 5 salas abertas. A página inicial tem "Criar festa" (PIN da dona) e leva aos QR codes da festa (`/#/qr/CODIGO`): VJ, fila e nota. A dona cria e encerra salas em `/#/dona`.
+- **Salas:** cada festa é uma sala com código de 4 letras (mazzukaraoke.vercel.app/K7QM), PIN de anfitrião próprio e validade de 24 h. No máximo 5 salas abertas. A página inicial tem "Criar festa" (PIN da dona) e leva à página da festa (`/#/qr/CODIGO`), com 3 passos: ligar a TV, chamar os convidados, comandar. A dona cria e encerra salas em `/#/dona`.
 - **Fila inteligente** (liga/desliga no painel): quem cantou menos entra na frente; ninguém repete antes de todos cantarem uma. O lugar é calculado ao entrar (`mazzukoke.lugar`), então arrastar continua valendo.
 - **Nota por emoji** (liga/desliga no painel): QR no canto da TV durante a música leva a `/CODIGO#/nota`. 😅 60 · 👏 70 · 😍 80 · 🔥 90 · 👑 100; a nota é a média, um voto por celular. No fim: 10 s de última chance e a nota na tela. Pódio na TV pelo painel.
 - **Celular:** https://mazzukaraoke.vercel.app/CODIGO — entrar na fila (no máximo 2 músicas esperando por celular), escolher o vídeo de karaokê no YouTube, ver a posição. Painel do anfitrião em `/CODIGO#/painel` (PIN da sala). Dá para instalar na tela inicial.

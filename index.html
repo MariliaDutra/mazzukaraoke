@@ -150,10 +150,15 @@
   .festa{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap} .festa:first-of-type{border-top:0}
   .festa .meta{min-width:150px}
   /* QR codes da festa */
-  .kit{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))} .kit .card{margin:0;text-align:center;display:flex;flex-direction:column}
-  .kit .q{background:#fff;border-radius:16px;padding:14px;width:min(100%,230px);margin:4px auto 14px} .kit .q svg{display:block;width:100%;height:auto}
-  .kit .lk{font-size:13px;color:var(--mute);word-break:break-all;margin:0 0 12px} .kit .btn{margin-top:auto}
-  .kit .vj{border-color:var(--gold)}
+  .kit{display:grid;gap:14px;align-items:start} @media (min-width:900px){ .kit{grid-template-columns:repeat(3,1fr)} }
+  .kit .card{margin:0} .passo{display:grid;gap:12px} .passo p{margin:0}
+  .ptop{display:flex;align-items:center;gap:12px} .kit .ptop h2{margin:0;font-size:21px} .pn{width:38px;height:38px;border-radius:50%;background:var(--gold);color:#1b1300;display:grid;place-items:center;font-size:19px;flex:none}
+  .opt{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:14px} .opt span{color:var(--mute);font-size:14px;line-height:1.45}
+  .opt form{display:grid;gap:8px} .opt input{text-align:center;font-size:24px;letter-spacing:.15em;padding:10px} .opt .okk{color:var(--green);font-weight:600}
+  .kit .q{background:#fff;border-radius:16px;padding:14px;width:min(100%,240px);margin:0 auto} .kit .q.sm{width:170px;padding:10px} .kit .q svg{display:block;width:100%;height:auto}
+  .kit .lk{font-size:14px;text-align:center;word-break:break-all}
+  .cartaz{display:none} .opt>span:has(b){text-align:center}
+  .more{appearance:none;background:none;border:0;color:var(--mute);text-decoration:underline;font-size:14px;padding:6px;cursor:pointer}
   /* nota por emoji */
   .votes{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px}
   .vote{appearance:none;border:2px solid var(--line);background:var(--panel2);border-radius:16px;padding:10px 2px 8px;cursor:pointer;color:var(--mute);font-size:12px;font-weight:600;min-width:0}
@@ -162,7 +167,7 @@
   .big .vote i{font-size:42px} .big .vote{padding:16px 2px 12px}
   .score{font-weight:800;color:var(--gold);white-space:nowrap}
   .pick2{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
-  @media print{ body{background:#fff!important;color:#000} .noprint,.brand small,.toast{display:none!important} .kit{grid-template-columns:1fr 1fr} .kit .card{background:#fff;border:2px solid #000;color:#000;break-inside:avoid} .kit p,.kit .lk{color:#333} .brand h1{color:#000;background:none} .kit .q{width:100%;max-width:300px} }
+  @media print{ body{background:#fff!important;color:#000} .noprint,.brand small,.toast{display:none!important} .kit{grid-template-columns:1fr} .kit .card{text-align:center;background:#fff;border:2px solid #000;color:#000;break-inside:avoid} .kit p,.kit .lk{color:#333} .brand h1{color:#000;background:none} .kit .q{width:100%;max-width:420px} .passo>.ptop,.passo>.ptop+p{display:none} .cartaz{display:grid;gap:8px;font-size:22px} .cartaz b{font-size:46px} }
 </style>
 </head>
 <body>
@@ -278,17 +283,32 @@ function viewNota(){
 /* ---------- QR codes da festa ---------- */
 const qrCache = {};
 function qrSvg(t){ if (!qrCache[t]){ try { const q = qrcode(0,"M"); q.addData(t); q.make(); qrCache[t] = q.createSvgTag({ cellSize:8, margin:0, scalable:true }); } catch { return `<span style="color:#000">${esc(t)}</span>`; } } return qrCache[t]; }
+const kit = { vj:false, nota:false, tv:"" };
 function qrKit(x, pin, volta){
-  const base = location.origin + "/" + x.codigo;
-  const c = (cls, tit, txt, url, extra="") => `<div class="card ${cls}"><h2 class="disp">${tit}</h2><p>${txt}</p><div class="q">${qrSvg(url)}</div><p class="lk">${esc(url.replace(/^https?:\/\//,""))}</p>${extra}<button class="btn ghost small noprint" style="width:100%" data-copy="${esc(url)}">🔗 Copiar link</button></div>`;
-  return `<div class="wrap wide">${`<div class="brand"><img src="/icon.png" alt=""><div><h1 class="disp">${esc(x.nome)}</h1><small>QR codes da festa · código ${esc(x.codigo)}</small></div></div>`}
-    <div class="card noprint"><div class="row" style="flex-wrap:wrap"><a class="btn small" href="/${esc(x.codigo)}/tv" target="_blank">📺 Abrir a TV neste computador</a><a class="btn ghost small" href="/${esc(x.codigo)}#/painel">🎛 Painel do VJ</a>${window.MzApp?"":`<button class="btn ghost small" data-print>🖨 Imprimir os dos convidados</button>`}<a class="btn ghost small" href="${volta}">← Voltar</a></div>
-      <p style="margin:12px 0 0;color:var(--mute);font-size:14px">Usando o app na TV? Digite o número que aparece nela em <b>📺 Conectar TV</b>, no Painel do VJ.</p></div>
+  const base = location.origin + "/" + x.codigo, cod = esc(x.codigo), limpo = u => esc(u.replace(/^https?:\/\//,""));
+  const convite = `🎤 ${x.nome}\nEscolha sua música e entre na fila do karaokê:\n${base}`;
+  const passo = (n, tit, txt, corpo, cls="") => `<section class="card passo ${cls}"><div class="ptop"><span class="pn disp">${n}</span><h2 class="disp">${tit}</h2></div><p>${txt}</p>${corpo}</section>`;
+  return `<div class="wrap wide"><div class="brand"><img src="/icon.png" alt=""><div><h1 class="disp">${esc(x.nome)}</h1><small>Festa pronta! Siga os 3 passos · código ${cod}${x.expires_at?` · fecha ${quando(x.expires_at)}`:""}</small></div></div>
     <div class="kit">
-      ${c("vj noprint","1 · VJ","Para quem comanda a festa: chamar, pular e arrumar a fila.", base+"#/painel", pin?`<p style="color:var(--ink);font-size:17px">PIN <b class="disp" style="letter-spacing:.1em">${esc(pin)}</b></p>`:`<p>Pede o PIN da sala.</p>`)}
-      ${c("","2 · Quero cantar","Para os convidados escolherem a música e entrarem na fila.", base)}
-      ${c("","3 · Dar nota","Para votar com emoji em quem está cantando. Também aparece na TV durante a música.", base+"#/nota")}
-    </div></div>`;
+      ${passo(1,"Ligue a TV","A TV mostra o QR code dos convidados e toca as músicas.",`
+        <div class="opt"><b>Com o app Mazzukokê na TV</b><span>Digite o número que aparece nela:</span>
+          <form class="tvpair" data-c="${cod}"><input id="k-tv" type="text" inputmode="numeric" maxlength="7" placeholder="000 000" aria-label="Número da TV" required><button class="btn" type="submit">Conectar TV</button></form>
+          ${kit.tv===x.codigo?`<span class="okk">✓ TV conectada</span>`:""}</div>
+        <div class="opt"><b>Sem o app</b><span>Use o computador ligado na TV:</span><a class="btn ghost" href="/${cod}/tv" target="_blank">Abrir a tela da TV</a></div>`,"noprint")}
+      ${passo(2,"Chame os convidados","Eles apontam a câmera para este QR code, que também fica na TV.",`
+        <div class="cartaz"><b class="disp">Quer cantar?</b><span>Aponte a câmera do celular e entre na fila.</span></div>
+        <div class="q">${qrSvg(base)}</div><p class="lk">${limpo(base)}</p>
+        <button class="btn noprint" data-copy="${esc(convite)}">Copiar convite para o WhatsApp</button>
+        ${window.MzApp?"":`<button class="btn ghost noprint" data-print>Imprimir este QR code</button>`}
+        <button class="more noprint" data-kit="nota">${kit.nota?"Esconder":"E o QR de dar nota?"}</button>
+        ${kit.nota?`<div class="opt noprint"><span>Aparece sozinho na TV durante cada música. Se quiser deixar um à mão, é este:</span><div class="q sm">${qrSvg(base+"#/nota")}</div></div>`:""}`)}
+      ${passo(3,"Comande a festa","No painel do VJ você chama, pula e muda a ordem da fila.",`
+        <a class="btn" href="/${cod}#/painel">Abrir o painel do VJ</a>
+        <div class="opt"><b>Outra pessoa vai ser o VJ?</b><span>Mande o acesso, com o ${pin?"PIN e o ":""}passo a passo.</span><button class="btn ghost" data-copy="${esc(tutorial(x, pin))}">Copiar acesso do VJ</button>
+          <button class="more" data-kit="vj">${kit.vj?"Esconder":"Ou mostrar o QR do VJ"}</button>
+          ${kit.vj?`<div class="q sm">${qrSvg(base+"#/painel")}</div>${pin?`<span>PIN <b class="disp" style="letter-spacing:.1em;color:var(--ink);font-size:18px">${esc(pin)}</b></span>`:`<span>Pede o PIN da sala.</span>`}`:""}</div>`,"noprint")}
+    </div>
+    <div class="foot noprint"><a href="${volta}">← Voltar</a></div></div>`;
 }
 function viewKitDona(cod){
   if (!master.salas){ carregaSalas(); return `<div class="wrap">${brand("QR codes da festa")}<div class="empty">Carregando…</div></div>`; }
@@ -429,10 +449,10 @@ function viewNoRoom(){
   const abertas = (master.salas||[]).filter(x=>x.aberta);
   const cheia = abertas.length >= MAX_SALAS;
   const festas = dona && abertas.length ? `<div class="card full"><div class="label">Suas festas abertas (${abertas.length} de ${MAX_SALAS})</div>${abertas.map(x=>`<div class="festa"><div class="meta"><b>${esc(x.nome)}</b><span>${esc(x.codigo)} · fecha em ${faltam(x.expires_at)}</span></div>
-      <a class="btn small" href="#/qr/${esc(x.codigo)}">QR codes</a><a class="btn ghost small" href="/${esc(x.codigo)}#/painel">🎛 Painel</a><a class="btn ghost small" href="/${esc(x.codigo)}/tv" target="_blank">📺 TV</a></div>`).join("")}</div>` : "";
+      <a class="btn small" href="#/qr/${esc(x.codigo)}">Abrir festa</a><a class="btn ghost small" href="/${esc(x.codigo)}#/painel">Painel do VJ</a></div>`).join("")}</div>` : "";
   return `<div class="wrap mid">${brand("Karaokê com fila pelo celular")}<div class="home">
     ${festas}
-    <div class="card"><h2 class="disp">🎉 Criar festa</h2><p class="sub">Sai com os QR codes prontos. A sala vale 24 horas.</p>
+    <div class="card"><h2 class="disp">🎉 Criar festa</h2><p class="sub">Dê um nome e siga 3 passos. A festa vale 24 horas.</p>
       ${cheia?`<div class="notice" style="margin:0">Já tem ${MAX_SALAS} festas abertas (o máximo). Encerre uma no painel da dona para criar outra.</div>`:`<form id="homeNew" autocomplete="off">
         <div class="field"><label for="h-nome">Nome da festa</label><input id="h-nome" type="text" maxlength="60" required placeholder="ex.: Réveillon da Marília"></div>
         ${dona?"":`<div class="field"><label for="h-pin">PIN da dona</label><input id="h-pin" type="password" inputmode="numeric" autocomplete="current-password" required></div>`}
@@ -526,7 +546,7 @@ function viewMaster(){
         <p style="margin:0 0 12px;color:var(--mute);font-size:13px">Fecha sozinha ${quando(x.expires_at)} · fila ${x.fila_aberta?"aberta":"fechada"}</p>
         <div class="row" style="flex-wrap:wrap">
           <a class="btn small" href="${base}${esc(x.codigo)}#/painel">🎛 Painel da sala</a>
-          <a class="btn small" href="#/qr/${esc(x.codigo)}">QR codes</a>
+          <a class="btn small" href="#/qr/${esc(x.codigo)}">Abrir festa</a>
           <a class="btn ghost small" href="${base}${esc(x.codigo)}/tv" target="_blank">📺 TV</a>
           <button class="btn ghost small" data-copy="${base}${esc(x.codigo)}">🔗 Link da fila</button>
           <button class="btn small" data-copy="${esc(tutorial(x, x.pin))}">📋 Copiar tutorial</button></div>
@@ -658,7 +678,7 @@ function viewPanel(){
     <div class="panel">
       <div class="palco">${callCard}${singCard}</div>
       <div class="fila card"><div class="label" style="display:flex;justify-content:space-between;gap:8px"><span>Fila (${w.length})</span><span style="text-transform:none;letter-spacing:0;font-weight:400">arraste os cartões para mudar a ordem</span></div>${qCards}</div>
-      <div class="extras">${modoCard}${addCard}${tvCard}${roomCard}${rankCard(false)}${doneCard}${cfgCard}<div class="foot">${getMaster()?`<a href="/#/dona">← Painel da dona</a> · `:""}<a href="#/qr">QR codes</a> · <a href="#/">Ver a fila como convidado</a> · <a href="/${esc(CODE)}/tv" target="_blank">Abrir a TV</a></div></div>
+      <div class="extras">${modoCard}${addCard}${tvCard}${roomCard}${rankCard(false)}${doneCard}${cfgCard}<div class="foot">${getMaster()?`<a href="/#/dona">← Painel da dona</a> · `:""}<a href="#/qr">Passo a passo e QR codes</a> · <a href="#/">Ver a fila como convidado</a> · <a href="/${esc(CODE)}/tv" target="_blank">Abrir a TV</a></div></div>
     </div></div>`;
 }
 
@@ -695,7 +715,7 @@ function render(){
   if (n) draft = { name:n.value, song:so.value };
   const act = document.activeElement, aid = act && act.id, caret = act && act.selectionStart;
   const keepVals = {};
-  ["a-name","a-song","a-q","r-nome","r-pin","tv-pair","h-nome","h-pin","go-code"].forEach(k=>{ const el=document.getElementById(k); if (el) keepVals[k]=el.value; });   // sempre guardados
+  ["a-name","a-song","a-q","r-nome","r-pin","tv-pair","h-nome","h-pin","go-code","k-tv"].forEach(k=>{ const el=document.getElementById(k); if (el) keepVals[k]=el.value; });   // sempre guardados
   ["m-text","f-link","e-link","a-link","m-link","mnewpin","f-q","e-q","m-q"].forEach(k=>{ const el=document.getElementById(k); if (el && el===act) keepVals[k]=el.value; });
   const y = window.scrollY;
   if (!state.loaded) { $app.innerHTML = `<div class="wrap">${brand("Carregando…")}</div>`; return; }
@@ -703,7 +723,7 @@ function render(){
   $app.innerHTML = !CODE ? (r==="dona" ? (getMaster()?viewMaster():viewMasterLogin()) : r==="entrar" ? viewOrg() : r.startsWith("qr/") ? (getMaster()?viewKitDona(r.slice(3).toUpperCase()):viewMasterLogin()) : viewNoRoom())
     : state.gone ? viewGone()
     : r==="painel" ? (getPin()?viewPanel():viewLogin()) : r==="nota" ? viewNota()
-    : r==="qr" ? (getPin()?qrKit({ codigo:CODE, nome:state.room.event_name }, "", "#/painel"):viewLogin()) : viewGuest();
+    : r==="qr" ? (getPin()?qrKit({ codigo:CODE, nome:state.room.event_name, expires_at:state.room.expires_at }, "", "#/painel"):viewLogin()) : viewGuest();
   for (const k in keepVals){ const el=document.getElementById(k); if (el) el.value = keepVals[k]; }
   if (aid){ const el=document.getElementById(aid); if (el){ el.focus({preventScroll:true}); try{ el.setSelectionRange(caret,caret);}catch{} } }
   window.scrollTo(0,y);
@@ -721,9 +741,9 @@ $app.addEventListener("submit", async e=>{
   e.preventDefault(); const id = e.target.id;
   if (e.target.classList.contains("tvpair")){
     const v = e.target.querySelector("input").value.replace(/\D/g,""), c = e.target.dataset.c;
-    const { data, error } = await sb.rpc("karaoke_admin",{ p_codigo:c, p_pin:getMaster(), p_action:"pair_tv", p_id:null, p_arg:v });
+    const { data, error } = await sb.rpc("karaoke_admin",{ p_codigo:c, p_pin:(CODE ? getPin() : getMaster()), p_action:"pair_tv", p_id:null, p_arg:v });
     if (error || data?.error){ toast(data?.error || "Erro de conexão."); return; }
-    e.target.reset(); toast("TV conectada na sala " + c + " 📺"); return;
+    e.target.reset(); kit.tv = c; if (e.target.closest(".kit")) render(); toast("TV conectada na sala " + c + " 📺"); return;
   }
   if (id==="orgLogin"){
     const c = document.getElementById("o-code").value.trim().toUpperCase(), pin = document.getElementById("o-pin").value, err = document.getElementById("oErr");
@@ -793,6 +813,7 @@ $app.addEventListener("click", async e=>{
   if (b.dataset.copy && window.MzApp && MzApp.copy){ MzApp.copy(b.dataset.copy); toast("Copiado"); return; }
   if (b.dataset.copy){ try { await navigator.clipboard.writeText(b.dataset.copy.replace(/\\n/g,"\n")); toast("Copiado"); } catch { toast(b.dataset.copy); } return; }
   if (b.dataset.vote){ votar(b.dataset.id, b.dataset.vote); return; }
+  if (b.dataset.kit){ kit[b.dataset.kit] = !kit[b.dataset.kit]; render(); return; }
   if (b.dataset.print !== undefined){ window.print(); return; }
   if (b.dataset.flip){ b.disabled = true; await admin(b.dataset.flip, null, String(!b.dataset.on)); b.disabled = false; return; }
   if (b.dataset.dismiss !== undefined){ master.novo=null; render(); return; }
