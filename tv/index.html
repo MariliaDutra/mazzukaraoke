@@ -59,7 +59,9 @@ body.mouse{cursor:default}
 #chip.on{display:block}
 #chip .n{font-size:5vh;line-height:1.2;padding-bottom:.06em} #chip .s{font-size:2.6vh;color:var(--mute);margin-top:.6vh}
 /* ligar */
-#pair{flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6vh}
+#pair{align-items:center;justify-content:center;gap:9vw;padding:8vh 7vw} #pair>div:first-child{max-width:44vw}
+#pair .mz{font-size:3.6vh;color:var(--mute)} #pair h1{font-size:12vh;line-height:1.1;margin:2vh 0 3vh;padding-bottom:.08em} #pair p{font-size:4vh;line-height:1.4;color:var(--ink);margin:0}
+#pair .qr{width:56vh;height:56vh} #pair .pnum{position:fixed;bottom:4vh;left:7vw;font-size:2.4vh;color:var(--mute)}
 #arm{flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;cursor:pointer}
 #arm h1{font-size:12vh;line-height:1.2;padding-bottom:.08em;margin:0} #arm p{font-size:3.4vh;color:var(--mute);margin:0}
 .ok{display:inline-block;padding:1vh 2.4vh;border-radius:99px;background:var(--pink);color:#fff;font-weight:800;margin-right:1vh}
@@ -117,10 +119,9 @@ body.mouse #back{display:block}
 </div>
 
 <div class="scr" id="pair">
-  <h1 class="disp fill" style="font-size:9vh;margin:0">Mazzukokê</h1>
-  <p style="font-size:3.4vh;color:var(--mute);margin:3vh 0 1vh">Para ligar esta TV numa sala, digite este número em <b style="color:var(--ink)">📺 Conectar TV</b>,<br>no cartão da sala (painel da dona) ou no painel do anfitrião:</p>
-  <div class="disp" id="pairNum" style="font-size:16vh;letter-spacing:.12em;line-height:1.2"></div>
-  <p style="font-size:2.4vh;color:var(--mute)">A TV entra na sala sozinha assim que o número for digitado.</p>
+  <div><div class="mz disp">Mazzukokê</div><h1 class="disp fill">Ligue esta TV</h1><p>Aponte a câmera do celular para o QR code e escolha a festa.</p></div>
+  <div class="qr" id="qrPair"></div>
+  <div class="pnum">Sem câmera? Número desta TV: <span id="pairNum"></span></div>
 </div>
 
 <div class="scr" id="arm">
@@ -148,7 +149,9 @@ const SB_KEY = 'sb_publishable_Z6ppaISehrCvgStaQfO1UA_5Oq3gNlU';
 const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
 // sala: pelo endereço (/K7QM/tv), por ?sala= ou pela última sala conectada nesta TV
 let code = ((location.pathname.match(/^\/([A-Za-z0-9]{4})\/tv/) || [])[1] || new URLSearchParams(location.search).get('sala') || (() => { try { return localStorage.getItem('mazzukoke_tv_sala') || ''; } catch (e) { return ''; } })()).toUpperCase();
-let FILA_URL = location.origin + '/' + code;
+// endereço único, igual ao que a dona e os convidados usam no celular
+const SITE = /vercel\.app$/.test(location.hostname) ? 'https://mazzukoke.giraudon.com.br' : location.origin;
+let FILA_URL = SITE + '/' + code;
 const COUNT = 30;
 const $ = id => document.getElementById(id);
 const isApp = /MazzukokeApp|MazzukaTVApp/.test(navigator.userAgent);
@@ -164,13 +167,14 @@ const songLine = x => x.song + (x.artist ? ' · ' + x.artist : '');
 
 function qr(el, text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); } catch (e) { el.textContent = text; } }
 function drawQRs() {
-  FILA_URL = location.origin + '/' + code;
+  FILA_URL = SITE + '/' + code;
   qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); qr($('qrNovid'), FILA_URL); qr($('qrArm'), FILA_URL); qr($('qrVote'), FILA_URL + '#/nota'); qr($('qrScore'), FILA_URL + '#/nota');
   $('armUrl').textContent = 'Fila: ' + FILA_URL.replace(/^https?:\/\//, ''); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
 }
-// parear: a TV mostra um número de 6 dígitos e espera o anfitrião digitar no painel
+// parear: a TV mostra um QR code com o número dela; o celular lê e liga a TV na festa
 const pairNum = (() => { try { let n = localStorage.getItem('mazzukoke_tv_pair'); if (!/^[0-9]{6}$/.test(n || '')) { n = String(Math.floor(100000 + Math.random() * 900000)); localStorage.setItem('mazzukoke_tv_pair', n); } return n; } catch (e) { return String(Math.floor(100000 + Math.random() * 900000)); } })();
 $('pairNum').textContent = pairNum.slice(0, 3) + ' ' + pairNum.slice(3);
+qr($('qrPair'), SITE + '/#/tv/' + pairNum);
 async function pairPoll() {
   if (code) return;
   const { data } = await sb.rpc('karaoke_tv', { p_pair: pairNum });
@@ -181,7 +185,7 @@ function setCode(c) {
   code = (c || '').toUpperCase();
   try { code ? localStorage.setItem('mazzukoke_tv_sala', code) : localStorage.removeItem('mazzukoke_tv_sala'); } catch (e) {}
   queue = []; full = []; ranking = []; cantou = null; score = null; loadedId = null; playingFor = null;
-  if (code) { drawQRs(); listen(); load(); } else { pairPoll(); tick(); }
+  if (code) { salaId = null; drawQRs(); load(); } else { if (chan) { sb.removeChannel(chan); chan = null; } salaId = null; pairPoll(); tick(); }
 }
 if (code) drawQRs();
 

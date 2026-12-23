@@ -6,7 +6,7 @@ Karaokê caseiro com fila pelo celular.
 - **Fila inteligente** (liga/desliga no painel): quem cantou menos entra na frente; ninguém repete antes de todos cantarem uma. O lugar é calculado ao entrar (`mazzukoke.lugar`), então arrastar continua valendo.
 - **Nota por emoji** (liga/desliga no painel): QR no canto da TV durante a música leva a `/CODIGO#/nota`. 😅 60 · 👏 70 · 😍 80 · 🔥 90 · 👑 100; a nota é a média, um voto por celular. No fim: 10 s de última chance e a nota na tela. Pódio na TV pelo painel.
 - **Celular:** https://mazzukaraoke.vercel.app/CODIGO — entrar na fila (no máximo 2 músicas esperando por celular), escolher o vídeo de karaokê no YouTube, ver a posição. Painel do anfitrião em `/CODIGO#/painel` (PIN da sala). Dá para instalar na tela inicial.
-- **TV:** https://mazzukaraoke.vercel.app/CODIGO/tv — ou /tv/ sem código (mostra um número de 6 dígitos para o anfitrião digitar em "Conectar a TV"), ou o app `mazzukoke.apk` (Fire TV / Android TV), que abre direto nela.
+- **TV:** https://mazzukaraoke.vercel.app/CODIGO/tv — ou /tv/ sem código (mostra um QR code: o celular lê, a dona toca na festa ou o VJ digita o PIN; a TV ligada pela dona fica lembrada e entra sozinha quando há só uma festa aberta), ou o app `mazzukoke.apk` (Fire TV / Android TV), que abre direto nela.
 
 ## Na TV
 
