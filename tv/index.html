@@ -7,7 +7,16 @@
 <link rel="icon" href="/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+/* navegador de TV antigo: completa o que falta. Só ES5 aqui */
+if (typeof globalThis === 'undefined') window.globalThis = window;
+if (!window.queueMicrotask) window.queueMicrotask = function (f) { Promise.resolve().then(f); };
+if (!Object.fromEntries || !Array.prototype.flat) document.write('<script src="https://cdn.jsdelivr.net/npm/core-js-bundle@3.39.0/minified.js"><\/script>');
+if (!window.AbortController) document.write('<script src="https://cdn.jsdelivr.net/npm/abortcontroller-polyfill@1.7.5/dist/abortcontroller-polyfill-only.js"><\/script>');
+setTimeout(function () { var b = document.getElementById('boot'); if (b) b.innerHTML = 'O navegador desta TV é antigo demais para o karaokê.<br><br>Ligue um notebook na TV pelo cabo HDMI e abra nele:<br><b>' + location.host + '/tv</b>'; }, 20000);
+</script>
+<!-- supabase-js 2.121.0 convertido para navegadores antigos (esbuild, chrome55) -->
+<script src="/tv/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <style>
 /* Karaokê da Mazzuka TV: feito pra ver do sofá (tudo em vh) e usar com controle remoto */
@@ -18,14 +27,14 @@ html,body{margin:0;height:100%;background:#000;color:var(--ink);font-family:Inte
 body.mouse{cursor:default}
 .disp{font-family:'Archivo Black',Inter,sans-serif;font-weight:400}
 .fill{background:var(--fill);-webkit-background-clip:text;background-clip:text;color:transparent}
-#ytwrap{position:fixed;inset:0;background:#000}
-#shield{position:fixed;inset:0;outline:none;z-index:4}
-#ytwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.scr{position:fixed;inset:0;display:none;background:radial-gradient(90vh 70vh at 85% 0%,rgba(255,46,147,.28),transparent 60%),radial-gradient(90vh 70vh at 0% 100%,rgba(140,60,255,.25),transparent 60%),#120914}
+#ytwrap{position:fixed;top:0;right:0;bottom:0;left:0;background:#000}
+#shield{position:fixed;top:0;right:0;bottom:0;left:0;outline:none;z-index:4}
+#ytwrap iframe{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;border:0}
+.scr{position:fixed;top:0;right:0;bottom:0;left:0;display:none;background:radial-gradient(90vh 70vh at 85% 0%,rgba(255,46,147,.28),transparent 60%),radial-gradient(90vh 70vh at 0% 100%,rgba(140,60,255,.25),transparent 60%),#120914}
 .scr.on{display:flex}
 .scr{z-index:5}
 /* tela parada (fila vazia) */
-#idle{align-items:center;justify-content:space-between;padding:8vh 7vw;gap:6vw}
+#idle{align-items:center;justify-content:space-between;padding:8vh 7vw} #idle>*+*{margin-left:6vw}
 #idle h1{font-size:13vh;line-height:1.15;padding-bottom:.08em;margin:0}
 #idle .sub{font-size:3.6vh;color:var(--mute);margin-top:3vh;max-width:50vw}
 .qr{background:#fff;padding:2.4vh;border-radius:3vh;flex:none}
@@ -41,14 +50,14 @@ body.mouse{cursor:default}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:8}
 .ring .bg{stroke:rgba(255,255,255,.12)} .ring .fg{stroke:var(--pink);stroke-linecap:round;transition:stroke-dashoffset .5s linear}
-.ring .n{position:absolute;inset:0;display:grid;place-items:center;font-size:9vh}
+.ring .n{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;font-size:9vh}
 .wait{margin-top:5vh;font-size:5vh;color:var(--gold);animation:blink 1.2s infinite alternate}
 @keyframes blink{to{opacity:.45}}
-.keys button{all:unset;cursor:pointer;padding:.8vh 1.2vh;border-radius:1.2vh}
+.keys button{all:unset;margin:0 2vw;cursor:pointer;padding:.8vh 1.2vh;border-radius:1.2vh}
 .keys button:hover{background:rgba(255,255,255,.08);color:var(--ink)}
-.keys{z-index:5;position:fixed;bottom:5vh;left:0;right:0;display:flex;justify-content:center;gap:4vw;font-size:2.6vh;color:var(--mute)}
+.keys{z-index:5;position:fixed;bottom:5vh;left:0;right:0;display:flex;justify-content:center;font-size:2.6vh;color:var(--mute)}
 .keys b{display:inline-block;min-width:5vh;padding:.6vh 1.2vh;margin-right:1vh;border-radius:1vh;background:rgba(255,255,255,.12);color:var(--ink);text-align:center}
-.corner{position:fixed;right:4vh;top:4vh;display:flex;align-items:center;gap:2vh;text-align:right;font-size:2.2vh;color:var(--mute)}
+.corner{position:fixed;right:4vh;top:4vh;display:flex;align-items:center;text-align:right;font-size:2.2vh;color:var(--mute)} .corner>*+*{margin-left:2vh}
 .corner .qr{width:16vh;height:16vh;padding:1.2vh;border-radius:1.6vh}
 .nextup{position:fixed;left:4vh;top:4vh;font-size:2.6vh;color:var(--mute)} .nextup b{color:var(--ink)}
 /* sem vídeo / erro */
@@ -59,15 +68,15 @@ body.mouse{cursor:default}
 #chip.on{display:block}
 #chip .n{font-size:5vh;line-height:1.2;padding-bottom:.06em} #chip .s{font-size:2.6vh;color:var(--mute);margin-top:.6vh}
 /* ligar */
-#pair{align-items:center;justify-content:center;gap:9vw;padding:8vh 7vw} #pair>div:first-child{max-width:44vw}
+#pair{align-items:center;justify-content:center;padding:8vh 7vw} #pair>.qr{margin-left:9vw} #pair>div:first-child{max-width:44vw}
 #pair .mz{font-size:3.6vh;color:var(--mute)} #pair h1{font-size:12vh;line-height:1.1;margin:2vh 0 3vh;padding-bottom:.08em} #pair p{font-size:4vh;line-height:1.4;color:var(--ink);margin:0}
 #pair .qr{width:56vh;height:56vh} #pair .pnum{position:fixed;bottom:4vh;left:7vw;font-size:2.4vh;color:var(--mute)}
-#arm{flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;cursor:pointer}
+#arm{flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer} #arm>*+*{margin-top:3vh}
 #arm h1{font-size:12vh;line-height:1.2;padding-bottom:.08em;margin:0} #arm p{font-size:3.4vh;color:var(--mute);margin:0}
 .ok{display:inline-block;padding:1vh 2.4vh;border-radius:99px;background:var(--pink);color:#fff;font-weight:800;margin-right:1vh}
 /* nota: QR durante a música */
-#vote{z-index:6;position:fixed;right:3vh;top:3vh;display:none;align-items:center;gap:1.6vh;padding:1.4vh;border-radius:2.4vh;background:rgba(18,9,20,.88);text-align:right}
-#vote.on{display:flex} body.voting .corner{display:none} #vote .qr{width:18vh;height:18vh;padding:1.2vh;border-radius:1.4vh}
+#vote{z-index:6;position:fixed;right:3vh;top:3vh;display:none;align-items:center;padding:1.4vh;border-radius:2.4vh;background:rgba(18,9,20,.88);text-align:right}
+#vote.on{display:flex} #vote>*+*{margin-left:1.6vh} body.voting .corner{display:none} #vote .qr{width:18vh;height:18vh;padding:1.2vh;border-radius:1.4vh}
 #vote b{display:block;font-size:2.8vh;line-height:1.15} #vote span{display:block;font-size:2vh;color:var(--mute);margin-top:.8vh}
 .fly{z-index:6;position:fixed;bottom:4vh;font-size:9vh;pointer-events:none;animation:fly 3.4s ease-out forwards}
 @keyframes fly{0%{transform:translateY(0) scale(.4);opacity:0}12%{transform:translateY(-8vh) scale(1.1);opacity:1}100%{transform:translateY(-68vh) rotate(14deg) scale(1);opacity:0}}
@@ -76,18 +85,20 @@ body.mouse{cursor:default}
 #score .who{font-size:9vh;line-height:1.2;max-width:88vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 .1em .06em}
 #score .num{font-size:34vh;line-height:1.05} #score .em{font-size:5vh;margin-top:1vh} #score .sub{font-size:3.2vh;color:var(--mute);margin-top:1.4vh}
 #score .qr{width:38vh;height:38vh;margin-top:3vh}
-#podium ol{list-style:none;margin:3vh 0 0;padding:0;width:min(82vw,130vh)}
-#podium li{display:flex;align-items:center;gap:2.4vh;font-size:3.6vh;padding:1.2vh 2.4vh;border-radius:2vh;text-align:left}
+#podium ol{list-style:none;margin:3vh 0 0;padding:0;width:130vh;max-width:82vw}
+#podium li{display:flex;align-items:center;font-size:3.6vh;padding:1.2vh 2.4vh;border-radius:2vh;text-align:left}
 #podium li:nth-child(1){font-size:6.4vh;background:rgba(255,201,74,.16)} #podium li:nth-child(2),#podium li:nth-child(3){font-size:4.8vh}
-#podium li div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #podium li small{color:var(--mute);font-size:.55em;margin-left:.6em} #podium li b{color:var(--gold)}
+#podium li>*+*{margin-left:2.4vh} #podium li div{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #podium li small{color:var(--mute);font-size:.55em;margin-left:.6em} #podium li b{color:var(--gold)}
 #iRank{font-size:3vh;color:var(--mute);margin-top:3vh} #iRank b{color:var(--gold)}
 #msg{position:fixed;top:4vh;left:50%;transform:translateX(-50%);padding:1.4vh 3vh;border-radius:99px;background:rgba(255,201,74,.95);color:#1b1300;font-weight:800;font-size:2.8vh;display:none;z-index:7;max-width:80vw;text-align:center}
 #msg.on{display:block}
 #back{position:fixed;top:3vh;right:3vh;z-index:6;display:none;background:rgba(255,255,255,.12);border:0;color:var(--ink);font:inherit;font-size:2.2vh;padding:1vh 2vh;border-radius:99px;cursor:pointer}
 body.mouse #back{display:block}
+#boot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;display:flex;align-items:center;justify-content:center;text-align:center;padding:10vh 12vw;background:#120914;font-size:4vh;line-height:1.5}
 </style>
 </head>
 <body>
+<div id="boot">Mazzukokê<br>Carregando…</div>
 <div id="ytwrap"><div id="yt"></div></div>
 <div id="shield" tabindex="0"></div>
 
@@ -119,14 +130,14 @@ body.mouse #back{display:block}
 </div>
 
 <div class="scr" id="pair">
-  <div><div class="mz disp">Mazzukokê</div><h1 class="disp fill">Ligue esta TV</h1><p>Aponte a câmera do celular para o QR code e escolha a festa.</p></div>
+  <div><div class="mz disp">Mazzukokê</div><h1 class="disp fill">Vamos cantar?</h1><p>Aponte a câmera do celular para começar a festa.</p></div>
   <div class="qr" id="qrPair"></div>
   <div class="pnum">Sem câmera? Número desta TV: <span id="pairNum"></span></div>
 </div>
 
 <div class="scr" id="arm">
   <h1 class="disp fill">Mazzukokê</h1>
-  <p><span class="ok">OK</span>Aperte OK para ligar o karaokê</p>
+  <p><span class="ok">OK</span>Aperte OK no controle para ligar o som</p>
   <div class="qr" id="qrArm" style="width:30vh;height:30vh;margin-top:3vh"></div>
   <p id="armUrl" style="font-size:2.4vh"></p>
 </div>
@@ -169,7 +180,7 @@ function qr(el, text) { try { const q = qrcode(0, 'M'); q.addData(text); q.make(
 function drawQRs() {
   FILA_URL = SITE + '/' + code;
   qr($('qrBig'), FILA_URL); qr($('qrSmall'), FILA_URL); qr($('qrNovid'), FILA_URL); qr($('qrArm'), FILA_URL); qr($('qrVote'), FILA_URL + '#/nota'); qr($('qrScore'), FILA_URL + '#/nota');
-  $('armUrl').textContent = 'Fila: ' + FILA_URL.replace(/^https?:\/\//, ''); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
+  $('armUrl').textContent = 'Quer cantar? Aponte o celular · ' + FILA_URL.replace(/^https?:\/\//, ''); $('urlTxt').textContent = FILA_URL.replace(/^https?:\/\//, '');
 }
 // parear: a TV mostra um QR code com o número dela; o celular lê e liga a TV na festa
 const pairNum = (() => { try { let n = localStorage.getItem('mazzukoke_tv_pair'); if (!/^[0-9]{6}$/.test(n || '')) { n = String(Math.floor(100000 + Math.random() * 900000)); localStorage.setItem('mazzukoke_tv_pair', n); } return n; } catch (e) { return String(Math.floor(100000 + Math.random() * 900000)); } })();
@@ -198,7 +209,7 @@ async function load() {
     if (data.erro) { setCode(''); return; }   // sala encerrada ou vencida: volta a esperar o pareamento
     full = data.fila || []; ranking = data.ranking || [];
     queue = full.filter(x => ['waiting', 'called', 'singing'].includes(x.status));
-    if (data.sala) { room = { ...data.sala, event_name: data.sala.nome }; if (salaId !== data.sala.id) { salaId = data.sala.id; listen(); } }
+    if (data.sala) { room = Object.assign({}, data.sala, { event_name: data.sala.nome }); if (salaId !== data.sala.id) { salaId = data.sala.id; listen(); } }
   }
   tick();
 }
@@ -262,12 +273,12 @@ const VOTA_MS = 10000, NOTA_MS = 8000;
 let cantou = null, score = null, voos = { id: null, n: {} };
 function voa(e) {   // cada voto novo sobe na tela
   const m = e.emojis || {};
-  if (voos.id !== e.id) { voos = { id: e.id, n: { ...m } }; return; }
+  if (voos.id !== e.id) { voos = { id: e.id, n: Object.assign({}, m) }; return; }
   let k = 0;
   for (const x in m) for (let i = (voos.n[x] || 0); i < m[x] && k < 12; i++, k++) setTimeout(() => {
     const d = document.createElement('div'); d.className = 'fly'; d.textContent = x; d.style.right = (3 + Math.random() * 20) + 'vh';
     document.body.appendChild(d); setTimeout(() => d.remove(), 3500); }, k * 180);
-  voos.n = { ...m };
+  voos.n = Object.assign({}, m);
 }
 const nVotos = n => n === 1 ? '1 voto' : n + ' votos';
 function voteBox(s) {
@@ -366,8 +377,10 @@ function tick() {
 setInterval(tick, 500);
 
 /* ---------- controle remoto ---------- */
+// no navegador da TV, some com a barra de endereço
+function telaCheia() { if (isApp) return; const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; try { const r = f && f.call(d); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 function act(k) {
-  if (!armed) { if (k === 'ok') { armed = true; tick(); } return; }
+  if (!armed) { if (k === 'ok') { armed = true; telaCheia(); tick(); } return; }
   if (screenNow === 'score' && score) {   // OK adianta, → pula a nota
     const f = full.find(x => x.id === score.id);
     score = k === 'ok' && score.fase === 'vota' && f && f.votos ? { id: score.id, fase: 'nota', t: Date.now() } : null; tick(); return;
@@ -411,6 +424,7 @@ window.addEventListener('blur', () => setTimeout(grab, 150)); grab();
 let mt = 0;
 document.addEventListener('mousemove', () => { document.body.classList.add('mouse'); clearTimeout(mt); mt = setTimeout(() => document.body.classList.remove('mouse'), 3000); });
 
+$('boot').remove();
 syncClock(); setInterval(syncClock, 5 * 60e3);
 load();
 }
